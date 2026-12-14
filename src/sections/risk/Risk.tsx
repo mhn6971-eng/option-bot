@@ -6,8 +6,8 @@ import type { RiskLimits } from '@/shared/domain/types';
 import { riskSchema } from '@/shared/domain/types';
 import { fa, num, parseNumber } from '@/shared/utils/format';
 const fieldLabels: Record<keyof RiskLimits, [string, string]> = {
-  maxDailyLoss: ['سقف زیان روزانه', 'USDC'],
-  maxTrade: ['سقف هر معامله', 'USDC'],
+  maxDailyLoss: ['سقف زیان روزانه', 'ریال'],
+  maxTrade: ['سقف هر معامله', 'ریال'],
   stop: ['حد ضرر', '٪'],
   take: ['حد سود', '٪'],
   maxOpen: ['حداکثر موقعیت باز', 'موقعیت'],
@@ -33,7 +33,7 @@ function Meter({
         <span>{label}</span>
         <bdi dir="ltr">
           {v === null ? '—' : amount ? num(v) : fa(v)} / {amount ? num(max) : fa(max)}
-          {amount ? ' USDC' : ''}
+          {amount ? ' ریال' : ''}
         </bdi>
       </div>
       <div>

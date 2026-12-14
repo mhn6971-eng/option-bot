@@ -1,42 +1,44 @@
-// Isolated arithmetic examples only; nothing in the production app imports test data.
+// Isolated Iran TSE arithmetic examples only; nothing in the production app imports test data.
 import type { Bar, Board, Book, Contract, Position, Trade } from '../src/shared/domain/types';
 import { initialData } from '../src/shared/domain/seed';
 import { execute } from '../src/shared/domain/engine';
+
 export const now = Date.UTC(2026, 11, 12, 12, 0);
 export const contract: Contract = {
-  symbol: 'BTC_USDC-18DEC26-100-C',
-  asset: 'BTC',
+  symbol: 'ضهرم1218',
+  asset: 'AHROM',
   kind: 'call',
-  strike: 100,
+  strike: 25000,
   expiry: Date.UTC(2026, 11, 18, 8),
   at: now,
-  lot: 1,
-  bid: 9,
-  ask: 10,
-  mark: 9.5,
-  iv: 25,
-  interest: 100,
-  volume: 30,
+  lot: 1000,
+  bid: 900,
+  ask: 1000,
+  mark: 950,
+  iv: 55,
+  interest: 1000,
+  volume: 300,
 };
-const ticker = { at: now, price: 100, change: 0, high: 110, low: 90, volume: 30 };
+const ticker = { at: now, price: 25000, change: 0, high: 26000, low: 24000, volume: 300 };
 export const board: Board = {
   at: now,
   tickers: {
-    BTC: { asset: 'BTC', ...ticker },
-    ETH: { asset: 'ETH', ...ticker },
-    SOL: { asset: 'SOL', ...ticker },
-    XRP: { asset: 'XRP', ...ticker },
-    AVAX: { asset: 'AVAX', ...ticker },
+    AHROM: { asset: 'AHROM', ...ticker },
+    FOLD: { asset: 'FOLD', ...ticker },
+    FMLI: { asset: 'FMLI', ...ticker },
+    KHODRO: { asset: 'KHODRO', ...ticker },
+    SHASTA: { asset: 'SHASTA', ...ticker },
+    AYAR: { asset: 'AYAR', ...ticker },
   },
   contracts: [contract],
 };
 export const book: Book = {
   at: now,
   symbol: contract.symbol,
-  bids: [[9, 1000]],
-  asks: [[10, 1000]],
-  underlying: 100,
-  iv: 25,
+  bids: [[900, 100000]],
+  asks: [[1000, 100000]],
+  underlying: 25000,
+  iv: 55,
   greeks: null,
 };
 export const buy = {
@@ -51,8 +53,8 @@ export const opened = execute(initial, board, buy, book, now, 'op1').data;
 export const position: Position = opened.positions[0];
 export const trade: Trade = {
   ...position,
-  exit: 8,
-  exitFee: 0.016,
+  exit: 800,
+  exitFee: 1648,
   closedAt: now,
   closingOrderId: 'close1',
   reason: 'تست',

@@ -11,15 +11,19 @@ export function num(n: number | null | undefined, max = 2, min = 0): string {
   }
   return format.format(n);
 }
+
+// Iran TSE prices are denominated in Rials (IRR). Show clean integer Rials for >= 10, decimals only for small fractions.
 export function price(n: number | null | undefined, padded = false) {
-  const digits = !n || Math.abs(n) >= 1000 ? 2 : Math.abs(n) >= 1 ? 4 : 6;
-  return num(n, digits, padded ? 2 : 0);
+  if (n == null || !Number.isFinite(n)) return '—';
+  if (Math.abs(n) >= 10 || n === 0) return num(Math.round(n), 0, 0);
+  return num(n, 2, padded ? 2 : 0);
 }
-export const signed = (n: number | null, digits = 2) =>
-  n == null ? '—' : `${n > 0 ? '+' : ''}${num(n, digits, 2)}`;
+
+export const signed = (n: number | null, digits = 0) =>
+  n == null ? '—' : `${n > 0 ? '+' : ''}${num(n, digits, digits)}`;
 export const tone = (n: number | null) => (!n ? '' : n > 0 ? 'positive' : 'negative');
 export const kindLabel = (k: OptionKind) => (k === 'call' ? 'اختیار خرید' : 'اختیار فروش');
-export const shortSymbol = (s: string) => s.replace('_USDC', '').replace(/(\d)d(\d)/, '$1.$2');
+export const shortSymbol = (s: string) => s.trim();
 export const fa = (s: string | number) => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 export const normalDigits = (s: string) =>
   s
@@ -32,11 +36,11 @@ export const parseNumber = (s: string) => {
   const norm = normalDigits(s);
   return /^(\d+(\.\d*)?|\.\d+)$/.test(norm) ? Number(norm) : NaN;
 };
-export const unitNames = { USDC: 'USDC', IRR: 'ریال', IRT: 'تومان' };
+export const unitNames: Record<Display['unit'], string> = { IRR: 'ریال', IRT: 'تومان' };
 export const displayNumber = (n: number | null, d: Display, plus = false) => {
   if (n === null) return '—';
-  const v = d.unit === 'USDC' ? n : (n * d.rials) / (d.unit === 'IRT' ? 10 : 1);
-  const result = d.unit === 'USDC' ? num(v, Math.abs(v) > 0 && Math.abs(v) < 0.01 ? 6 : 2, 2) : fa(num(v, 0));
+  const v = d.unit === 'IRT' ? Math.round(n / 10) : Math.round(n);
+  const result = fa(num(v, 0));
   return plus && v > 0 ? '+' + result : result;
 };
 export const timeZone = 'Asia/Tehran';

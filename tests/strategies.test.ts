@@ -4,11 +4,12 @@ import { cross } from '../src/shared/domain/strategies/ma';
 import { breakout } from '../src/shared/domain/strategies/breakout';
 import { volatility } from '../src/shared/domain/strategies/iv';
 import { candidate, closedBars, scan } from '../src/shared/domain/strategies';
-import { parseHistory } from '../src/shared/utils/deribit';
+import { parseHistory } from '../src/shared/utils/tsetmc';
 import { board, contract, initial, now, series } from './fixtures';
+
 const params = { ...initial.strategies[0], fast: 2, slow: 3 };
 const data = { ...initial, strategies: [params] };
-const bars = series([3, 2, 1, 6]);
+const bars = series([30000, 20000, 10000, 60000]);
 
 test('only an actual moving-average cross triggers a direction', () => {
   assert.equal(cross(bars, 2, 3), 'call');
@@ -30,15 +31,15 @@ test('volatility thresholds never manufacture values from a null IV', () => {
   assert.equal(volatility(43, 25, 60), null);
 });
 test('fresh closed bars plus quoted eligible options only, one signal per rule and candle', () => {
-  const result = scan(data, board, { BTC: bars }, now);
+  const result = scan(data, board, { AHROM: bars }, now);
   assert.equal(result.signals.length, 1);
   const [s] = result.signals;
   assert.equal(s.symbol, contract.symbol);
   assert.equal(s.price, contract.ask);
-  assert.equal(scan({ ...data, signals: [s] }, board, { BTC: bars }, now + 1000).signals.length, 0);
+  assert.equal(scan({ ...data, signals: [s] }, board, { AHROM: bars }, now + 1000).signals.length, 0);
   assert.equal(scan(data, board, {}, now).signals.length, 0);
-  assert.equal(scan(data, { ...board, at: now - 100000 }, { BTC: bars }, now).signals.length, 0);
-  assert.equal(scan(data, { ...board, contracts: [] }, { BTC: bars }, now).signals.length, 0);
+  assert.equal(scan(data, { ...board, at: now - 100000 }, { AHROM: bars }, now).signals.length, 0);
+  assert.equal(scan(data, { ...board, contracts: [] }, { AHROM: bars }, now).signals.length, 0);
   assert.equal(candidate(board, { ...params, minDays: 9 }, 'call', now), undefined);
   assert.equal(candidate(board, params, 'put', now), undefined);
 });
@@ -48,15 +49,37 @@ test('forming candle, gaps and stale histories are ignored', () => {
   assert.deepEqual(closedBars(bars, now + 300000), []);
   assert.deepEqual(closedBars(bars, now, now - 500), []);
 });
-test('malformed API history, negative volumes and impossible candles fail', () => {
-  const row = { status: 'ok', ticks: [now], open: [1], low: [1], high: [2], close: [2], volume: [1] };
-  assert.equal(parseHistory(row)[0].c, 2);
+test('malformed TSETMC history, negative volumes and impossible candles fail', () => {
+  const valid = {
+    closingPriceDaily: [
+      {
+        dEven: 20261212,
+        priceFirst: 24000,
+        priceMax: 25500,
+        priceMin: 23800,
+        pDrCotVal: 25000,
+        qTotTran5J: 1000,
+      },
+    ],
+  };
+  assert.equal(parseHistory(valid)[0].c, 25000);
   for (const invalid of [
-    { close: [] },
-    { low: [4] },
-    { volume: [-1] },
-    { volume: [null] },
-    { status: 'no_data' },
+    null,
+    {
+      closingPriceDaily: [
+        { dEven: 'bad', priceFirst: 10, priceMax: 12, priceMin: 9, pDrCotVal: 11, qTotTran5J: 1 },
+      ],
+    },
+    {
+      closingPriceDaily: [
+        { dEven: 20261212, priceFirst: 10, priceMax: 9, priceMin: 8, pDrCotVal: 10, qTotTran5J: 1 },
+      ],
+    },
+    {
+      closingPriceDaily: [
+        { dEven: 20261212, priceFirst: 10, priceMax: 12, priceMin: 9, pDrCotVal: 11, qTotTran5J: -5 },
+      ],
+    },
   ])
-    assert.throws(() => parseHistory({ ...row, ...invalid }));
+    assert.throws(() => parseHistory(invalid));
 });

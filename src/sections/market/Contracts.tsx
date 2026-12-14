@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpDown, Search } from '@/shared/components/icons';
 import { AssetPicker, Empty, Kind, Money, NavLink, Pager } from '@/shared/components/ui';
 import { Coin } from '@/shared/components/Coin';
 import { useApp } from '@/shared/domain/store';
+import { assetSymbols } from '@/shared/domain/types';
 import type { Contract, OptionKind } from '@/shared/domain/types';
 import { dayName, fa, jDate, normalDigits, num, shortSymbol } from '@/shared/utils/format';
 import { TradeDialog } from './TradeDialog';
@@ -62,7 +63,7 @@ export function Contracts({ compact = false }: { compact?: boolean }) {
         <div className="contracts-head spread">
           <div className="row">
             <h2>قراردادهای پرمعامله</h2>
-            <bdi className="asset-tag">{market.asset}</bdi>
+            <bdi className="asset-tag">{assetSymbols[market.asset]}</bdi>
           </div>
           <NavLink className="text-button" to="/market">
             مشاهده همه
@@ -80,7 +81,7 @@ export function Contracts({ compact = false }: { compact?: boolean }) {
                 toPage(1);
               }}
             />
-            <span className="muted small">{fa(filtered.length)} قرارداد • قیمت‌ها به USDC</span>
+            <span className="muted small">{fa(filtered.length)} قرارداد • قیمت‌ها به ریال</span>
           </div>
           <div className="filters">
             <label className="search">

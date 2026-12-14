@@ -1,17 +1,39 @@
 import { z } from 'zod';
 
-export const assets = ['BTC', 'ETH', 'SOL', 'XRP', 'AVAX'] as const;
+export const assets = ['AHROM', 'FOLD', 'FMLI', 'KHODRO', 'SHASTA', 'AYAR'] as const;
 export type Asset = (typeof assets)[number];
-export const assetNames: Record<Asset, string> = {
-  BTC: 'بیت‌کوین',
-  ETH: 'اتریوم',
-  SOL: 'سولانا',
-  XRP: 'ریپل',
-  AVAX: 'آوالانچ',
+
+export const assetSymbols: Record<Asset, string> = {
+  AHROM: 'اهرم',
+  FOLD: 'فولاد',
+  FMLI: 'فملی',
+  KHODRO: 'خودرو',
+  SHASTA: 'شستا',
+  AYAR: 'عیار',
 };
+
+export const assetNames: Record<Asset, string> = {
+  AHROM: 'صندوق اهرم',
+  FOLD: 'فولاد مبارکه',
+  FMLI: 'ملی مس',
+  KHODRO: 'ایران خودرو',
+  SHASTA: 'شستا',
+  AYAR: 'صندوق طلای عیار',
+};
+
+export const assetTseCodes: Record<Asset, string> = {
+  AHROM: '17914401175772326',
+  FOLD: '46348559193224090',
+  FMLI: '35425587644337450',
+  KHODRO: '65883838195688438',
+  SHASTA: '2400322364771558',
+  AYAR: '24921276268356994',
+};
+
 export type OptionKind = 'call' | 'put';
-export type Range = '1h' | '4h' | '1d' | '1w' | '1m';
+export type Range = '1w' | '1m' | '3m' | '6m' | '1y';
 export type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
+
 export interface Ticker {
   asset: Asset;
   at: number;
@@ -21,6 +43,7 @@ export interface Ticker {
   low: number | null;
   volume: number;
 }
+
 export interface Contract {
   symbol: string;
   asset: Asset;
@@ -28,21 +51,25 @@ export interface Contract {
   strike: number;
   expiry: number;
   at: number;
-  lot: number;
+  lot: number; // contractSize (e.g. 1000 shares per Iran TSE contract)
   bid: number | null;
   ask: number | null;
   mark: number | null;
   iv: number | null;
   volume: number;
   interest: number;
+  insCode?: string;
 }
+
 export interface Board {
   at: number;
   tickers: Record<Asset, Ticker>;
   contracts: Contract[];
 }
+
 export type Histories = Partial<Record<Asset, Bar[]>>;
 export type Level = [number, number];
+
 export interface Book {
   at: number;
   symbol: string;
@@ -52,6 +79,7 @@ export interface Book {
   iv: number | null;
   greeks: Record<'delta' | 'gamma' | 'theta' | 'vega' | 'rho', number> | null;
 }
+
 export type FeedState = 'loading' | 'live' | 'offline';
 export const strategies = ['ma', 'breakout', 'iv'] as const;
 export type StrategyId = (typeof strategies)[number];
@@ -61,15 +89,17 @@ export const strategyNames = {
   iv: 'نوسان ضمنی',
   manual: 'دستی',
 };
+
 export const riskSchema = z.object({
-  maxDailyLoss: z.number().min(0.01).max(1e8),
-  maxTrade: z.number().min(0.01).max(1e8),
+  maxDailyLoss: z.number().min(1).max(1e14),
+  maxTrade: z.number().min(1).max(1e14),
   stop: z.number().min(0.1).max(99.99),
   take: z.number().min(0.1).max(1000),
   maxOpen: z.int().min(1).max(50),
   maxStreak: z.int().min(1).max(50),
 });
 export type RiskLimits = z.infer<typeof riskSchema>;
+
 export const strategySchema = z
   .object({
     id: z.enum(strategies),
@@ -90,10 +120,11 @@ export type StrategyParams = z.infer<typeof strategySchema>;
 const id = z.string().min(1).max(128);
 const text = z.string().trim().min(1).max(500);
 const at = z.int().positive().max(8.64e15);
-const positive = z.number().positive().max(1e12);
-const amount = z.number().min(0).max(1e12);
-const instrument = z.string().regex(/^(BTC|ETH|SOL|XRP|AVAX)_USDC-\d{1,2}[A-Z]{3}\d\d-\d+(d\d+)?-[CP]$/);
+const positive = z.number().positive().max(1e14);
+const amount = z.number().min(0).max(1e14);
+const instrument = z.string().trim().min(2).max(48);
 const strategy = z.enum([...strategies, 'manual']);
+
 const positionSchema = z.object({
   id,
   symbol: instrument,
@@ -111,6 +142,7 @@ const positionSchema = z.object({
   signalId: id.optional(),
 });
 export type Position = z.infer<typeof positionSchema>;
+
 const tradeSchema = positionSchema.extend({
   closedAt: at,
   exit: amount,
@@ -119,6 +151,7 @@ const tradeSchema = positionSchema.extend({
   closingOrderId: id,
 });
 export type Trade = z.infer<typeof tradeSchema>;
+
 const orderSchema = z.object({
   id,
   at,
@@ -134,6 +167,7 @@ const orderSchema = z.object({
   signalId: id.optional(),
 });
 export type Order = z.infer<typeof orderSchema>;
+
 const signalSchema = z.object({
   id,
   at,
@@ -147,6 +181,7 @@ const signalSchema = z.object({
   lots: z.int().positive(),
 });
 export type Signal = z.infer<typeof signalSchema>;
+
 const eventSchema = z.object({
   id,
   at,
@@ -154,10 +189,11 @@ const eventSchema = z.object({
   message: text,
 });
 export type LogEvent = z.infer<typeof eventSchema>;
+
 export const dataSchema = z
   .object({
     version: z.literal(1),
-    capital: z.number().min(1).max(1e8),
+    capital: z.number().min(1000).max(1e14),
     feePct: z.number().min(0).max(5),
     risk: riskSchema,
     strategies: z
@@ -175,14 +211,16 @@ export const dataSchema = z
       d.risk.maxDailyLoss <= d.capital &&
       d.risk.maxTrade <= d.capital &&
       new Set(d.positions.map(p => p.symbol)).size === d.positions.length &&
-      d.positions.every(p => p.openedAt < p.expiry && p.symbol.startsWith(`${p.asset}_`)) &&
-      d.trades.every(t => t.closedAt >= t.openedAt && t.symbol.startsWith(`${t.asset}_`)),
+      d.positions.every(p => p.openedAt < p.expiry) &&
+      d.trades.every(t => t.closedAt >= t.openedAt),
   );
 export type AppData = z.infer<typeof dataSchema>;
-export const displaySchema = z
-  .object({ unit: z.enum(['USDC', 'IRR', 'IRT']), rials: z.number().min(0).max(1e12) })
-  .refine(d => d.unit === 'USDC' || d.rials > 0);
+
+export const displaySchema = z.object({
+  unit: z.enum(['IRR', 'IRT']),
+});
 export type Display = z.infer<typeof displaySchema>;
+
 export const envelopeSchema = z.object({
   data: dataSchema,
   revision: z.int().nonnegative(),
