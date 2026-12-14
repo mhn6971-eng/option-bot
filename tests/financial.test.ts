@@ -23,22 +23,30 @@ test('a new account contains no trades, orders, signals or claimed profit', () =
   );
   assert.equal(cash(initial), initial.capital);
 });
-test('PnL deducts both fees once; account identities balance', () => {
-  assert.equal(cost(position), 20.02);
-  assert.equal(fee(22, 0.1), 0.022);
-  assert.equal(pnl(position, 11, 0.022), 1.958);
-  assert.equal(realized(trade), -4.036);
+test('PnL deducts both Iran TSE fees once; account identities balance', () => {
+  // 2 contracts * 1000 shares * 1000 IRR = 2,000,000 IRR + 0.103% fee (2,060 IRR) = 2,002,060
+  assert.equal(cost(position), 2_002_060);
+  assert.equal(fee(2_200_000, 0.103), 2_266);
+  assert.equal(pnl(position, 1100, 2_266), 195_674);
+  assert.equal(realized(trade), -403_708);
   const p = portfolio(opened, board, now);
-  assert.equal(p.unrealized, -2.038);
-  assert.equal(p.equity, 9997.962);
-  assert.equal(p.available, 9979.98);
-  const result = execute(opened, board, sell, { ...book, bids: [[11, 4]], asks: [[12, 1]] }, now, 'op2');
+  assert.equal(p.unrealized, -203_914);
+  assert.equal(p.equity, 999_796_086);
+  assert.equal(p.available, 997_997_940);
+  const result = execute(
+    opened,
+    board,
+    sell,
+    { ...book, bids: [[1100, 4000]], asks: [[1200, 1000]] },
+    now,
+    'op2',
+  );
   assert.equal(result.order.status, 'filled');
   assert.equal(result.data.positions.length, 0);
   assert.equal(result.data.orders.length, 2);
   assert.equal(result.data.trades[0].closingOrderId, 'op2');
-  assert.equal(cash(result.data), 10001.958);
-  assert.equal(totalRealized(result.data), 1.958);
+  assert.equal(cash(result.data), 1_000_195_674);
+  assert.equal(totalRealized(result.data), 195_674);
   assert.ok(dataSchema.safeParse(result.data).success);
 });
 test('Black–Scholes call, put, put-call parity and normalized Greeks', () => {
@@ -65,13 +73,13 @@ test('zero volatility and expiry are deterministic; invalid math rejected', () =
   assert.equal(intrinsic('put', 80, 100), 20);
 });
 test('no settlement without a valid final index or before expiry', () => {
-  assert.equal(settle(opened, position.id, 110, now, 'x'), null);
+  assert.equal(settle(opened, position.id, 27000, now, 'x'), null);
   assert.equal(settle(opened, position.id, null, contract.expiry, 'x'), null);
-  const result = settle(opened, position.id, 95, contract.expiry, 'x');
+  const result = settle(opened, position.id, 24000, contract.expiry, 'x');
   assert.ok(result);
   assert.equal(result.order.price, 0);
-  assert.equal(realized(result.data.trades[0]), -20.02);
-  assert.equal(settle(result.data, position.id, 120, contract.expiry, 'y'), null);
+  assert.equal(realized(result.data.trades[0]), -2_002_060);
+  assert.equal(settle(result.data, position.id, 28000, contract.expiry, 'y'), null);
 });
 test('stale or missing bid never becomes a fictitious zero-price mark', () => {
   const account = portfolio(opened, { ...board, contracts: [] }, now);
@@ -80,16 +88,9 @@ test('stale or missing bid never becomes a fictitious zero-price mark', () => {
   assert.equal(portfolio(opened, board, now + 76000).net, null);
   assert.equal(fresh(now + 6000, now), false);
 });
-test('fractional lot and explicit limit settle at confirmed top of book, not mid price', () => {
-  const result = execute(
-    initial,
-    { ...board, contracts: [{ ...contract, lot: 0.01 }] },
-    { ...buy, limit: 10 },
-    book,
-    now,
-    'x',
-  );
-  assert.equal(result.order.price, 10);
-  assert.equal(result.order.quantity, 0.02);
-  assert.equal(result.order.fee, 0.0002);
+test('contract size lot and explicit limit settle at confirmed top of book, not mid price', () => {
+  const result = execute(initial, board, { ...buy, limit: 1000 }, book, now, 'x');
+  assert.equal(result.order.price, 1000);
+  assert.equal(result.order.quantity, 2000);
+  assert.equal(result.order.fee, 2060);
 });

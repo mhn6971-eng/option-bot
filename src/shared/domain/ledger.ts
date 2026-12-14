@@ -60,7 +60,7 @@ export function describe(l: LedgerLine) {
     l.title,
     l.symbol ? shortSymbol(l.symbol) : '',
     l.strategy ? strategyNames[l.strategy] : '',
-    l.price != null ? `${l.price} USDC` : '',
+    l.price != null ? `${l.price} ریال` : '',
     l.reason,
   ]
     .filter(Boolean)

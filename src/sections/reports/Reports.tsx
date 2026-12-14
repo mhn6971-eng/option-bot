@@ -100,7 +100,7 @@ export function Reports() {
           <div>
             <h2>جزئیات دوره</h2>
             <p>
-              {fa(r.closed)} موقعیت بسته‌شده • {fa(r.rejected)} سفارش ردشده • مبالغ به USDC
+              {fa(r.closed)} موقعیت بسته‌شده • {fa(r.rejected)} سفارش ردشده • مبالغ به ریال
             </p>
           </div>
         </div>

@@ -80,7 +80,7 @@ export function buildExcel(r: Report) {
     ['ربات آپشن • گزارش آزمایشی', 'مقدار'],
     ['تاریخ گزارش', stamp(r.now)],
     ['بازه (روز)', r.days],
-    ['واحد', 'USDC'],
+    ['واحد', 'ریال (IRR)'],
     ['سفارش اجراشده', r.filled],
     ['سفارش ردشده', r.rejected],
     ['سیگنال', r.signalCount],

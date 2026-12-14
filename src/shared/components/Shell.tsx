@@ -11,6 +11,7 @@ import {
   CalendarDays,
   ChartCandlestick,
   ChartColumn,
+  ChartNoAxesCombined,
   CheckCheck,
   ChevronLeft,
   CircleAlert,
@@ -35,12 +36,13 @@ import type { Path } from './ui';
 import { useApp } from '../domain/store';
 import { roles } from '../domain/auth';
 import { fa, fullDate, price, stamp, time } from '../utils/format';
-import { strategyNames } from '../domain/types';
+import { assetSymbols, strategyNames } from '../domain/types';
 import { describe } from '../domain/ledger';
 
 const pages: { to: Path; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'داشبورد', icon: LayoutDashboard },
-  { to: '/market', label: 'بازار آپشن', icon: ChartCandlestick },
+  { to: '/iran', label: 'زنجیره و محاسبه‌گر', icon: ChartNoAxesCombined },
+  { to: '/market', label: 'بازار اختیار', icon: ChartCandlestick },
   { to: '/positions', label: 'موقعیت‌ها', icon: Layers },
   { to: '/orders', label: 'دفتر معاملات', icon: BookOpenText },
   { to: '/strategies', label: 'استراتژی‌ها', icon: Bot },
@@ -65,7 +67,7 @@ function Sidebar({ path, drawer, close }: { path: string; drawer: boolean; close
         <nav className="main-nav" aria-label="منوی اصلی">
           {pages.map(({ to, label, icon: Icon }, index) => (
             <div key={to}>
-              {(index === 4 || index === 8) && <div className="nav-divider" />}
+              {(index === 5 || index === 9) && <div className="nav-divider" />}
               <NavLink
                 title={label}
                 to={to}
@@ -103,8 +105,8 @@ function Sidebar({ path, drawer, close }: { path: string; drawer: boolean; close
               />
             </div>
             <div className="spread source-line">
-              <bdi>Deribit</bdi>
-              <span>{time(market.board.at, true)}</span>
+              <span>بورس ایران (TSETMC)</span>
+              <span>{market.board.at ? time(market.board.at, true) : '—'}</span>
             </div>
             <div className="spread robot-line">
               <span className="row">
@@ -146,10 +148,13 @@ function BotStart({ close }: { close: () => void }) {
         </Hint>
         <Pairs
           items={[
-            ['استراتژی‌های فعال', enabled.map(s => `${strategyNames[s.id]} (${s.asset})`).join('، ') || '—'],
-            ['بازهٔ بررسی', 'کندل بسته‌شدهٔ ۵ دقیقه‌ای'],
-            ['سقف هر سفارش', <bdi>{price(data.risk.maxTrade)} USDC</bdi>],
-            ['بیشترین زیان روزانه', <bdi>{price(data.risk.maxDailyLoss)} USDC</bdi>],
+            [
+              'استراتژی‌های فعال',
+              enabled.map(s => `${strategyNames[s.id]} (${assetSymbols[s.asset]})`).join('، ') || '—',
+            ],
+            ['منبع داده', 'بورس ایران (TSETMC)'],
+            ['سقف هر سفارش', <bdi>{price(data.risk.maxTrade)} ریال</bdi>],
+            ['بیشترین زیان روزانه', <bdi>{price(data.risk.maxDailyLoss)} ریال</bdi>],
             ['حد ضرر / حد سود', `${fa(data.risk.stop)}٪ / ${fa(data.risk.take)}٪`],
           ]}
         />
@@ -209,7 +214,7 @@ function Notifications({ close }: { close: () => void }) {
   );
 }
 export function Shell({ children }: { children: ReactNode }) {
-  const { market, notebook, lines, running, stop, toast, setToast, lastRead } = useApp();
+  const { market, notebook, lines, running, stop, toast, setToast, lastRead, updater } = useApp();
   const raw =
     usePathname()
       .replace(/\.html$/, '')
@@ -283,6 +288,17 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="workspace">
+          {updater.hasUpdate && (
+            <div className="offline-row update-row" role="status">
+              <span>
+                نسخهٔ تازهٔ ربات آپشن{updater.remoteVersion ? ` (${updater.remoteVersion})` : ''} آمادهٔ نصب
+                است.
+              </span>
+              <button className="button primary" disabled={running} onClick={() => void updater.applyNow()}>
+                {running ? 'ابتدا ربات را متوقف کنید' : 'نصب و بازخوانی اکنون'}
+              </button>
+            </div>
+          )}
           {notebook.hydrated && notebook.book.locked && (
             <Hint warning>
               دفتر در برگهٔ دیگری تغییر کرده یا حافظه در دسترس نیست. معامله متوقف است؛ پیش از ادامه صفحه را
@@ -292,11 +308,18 @@ export function Shell({ children }: { children: ReactNode }) {
           {!market.live && market.state !== 'loading' && (
             <div className="offline-row" role="status">
               <span>
-                بازار در دسترس نیست. آخرین دادهٔ ذخیره‌شده: {stamp(market.board.at)} • فقط برای مشاهده
+                {market.board.at > 0
+                  ? `بورس ایران در دسترس نیست. آخرین دادهٔ ذخیره‌شده: ${stamp(market.board.at)} • فقط برای مشاهده`
+                  : 'در انتظار اتصال به دادهٔ زندهٔ بورس ایران (TSETMC) • برای شروع، رلهٔ محلی را اجرا یا فایل JSON بورس را وارد کنید'}
               </span>
-              <button onClick={() => void market.refresh()} disabled={market.refreshing}>
-                تلاش دوباره
-              </button>
+              <div className="row" style={{ gap: 8 }}>
+                <NavLink to="/iran" className="text-button">
+                  تنظیم اتصال بورس
+                </NavLink>
+                <button onClick={() => void market.refresh()} disabled={market.refreshing}>
+                  تلاش دوباره
+                </button>
+              </div>
             </div>
           )}
           {children}

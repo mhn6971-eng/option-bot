@@ -126,7 +126,7 @@ export function Orders() {
       <div className="section-head">
         <div>
           <h2>دفتر رویدادها</h2>
-          <p>{fa(filtered.length)} رکورد • مبالغ به USDC</p>
+          <p>{fa(filtered.length)} رکورد • مبالغ به ریال</p>
         </div>
         <NavLink to="/reports" className="button outline compact">
           <FileChartColumn size={17} />

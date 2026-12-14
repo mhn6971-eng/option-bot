@@ -16,7 +16,7 @@ export function dailyMessage(r: Report) {
   return [
     `گزارش روزانهٔ آزمایشی ${jDate(r.now)}`,
     `اجرا: ${fa(r.filled)} • رد: ${fa(r.rejected)} • سیگنال: ${fa(r.signalCount)}`,
-    `سود و زیان بسته‌شده: ${price(r.pnl)} USDC`,
-    `کارمزد: ${price(r.fees)} USDC`,
+    `سود و زیان بسته‌شده: ${price(r.pnl)} ریال`,
+    `کارمزد: ${price(r.fees)} ریال`,
   ].join('\n');
 }

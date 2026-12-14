@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import archive from '../market-snapshot.json';
-import { readBoard, readHistories } from '../utils/deribit';
+import {
+  buildBoardFromTseContracts,
+  emptyTseBoard,
+  loadTseConfig,
+  readBoard,
+  readCloudMarket,
+  readHistories,
+} from '../utils/tsetmc';
+import type { Credentials } from '../utils/cloud';
+import { parseTseOptionWatch } from './tse';
+import type { TseOptionContract } from './tse';
 import { assets } from './types';
 import { fresh } from './calc';
 import { preference } from './storage';
@@ -8,51 +17,110 @@ import type { Asset, Board, FeedState, Histories } from './types';
 
 interface Feed {
   board: Board;
+  rawContracts: TseOptionContract[];
   histories: Histories;
   state: FeedState;
+  sourceLabel: string;
   historyLive: boolean;
   historyAsOf: number;
 }
-const fallback: Feed = {
-  board: archive.board as Board,
-  histories: archive.histories,
-  state: 'loading',
+
+const initialFeed: Feed = {
+  board: emptyTseBoard(0),
+  rawContracts: [],
+  histories: {},
+  state: 'offline',
+  sourceLabel: 'بورس ایران (TSETMC)',
   historyLive: false,
   historyAsOf: 0,
 };
-export function useMarket() {
-  const [feed, setFeed] = useState<Feed>(fallback);
-  const [now, setNow] = useState(fallback.board.at);
-  const [asset, setAsset] = useState<Asset>('BTC');
+
+export function useMarket(cloudCredentials?: Credentials) {
+  const [feed, setFeed] = useState<Feed>(initialFeed);
+  const [now, setNow] = useState(() => Date.now());
+  const [asset, setAsset] = useState<Asset>('AHROM');
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(feed);
   const fetching = useRef(false);
   const lastHistory = useRef(0);
+  const cloudRef = useRef(cloudCredentials);
+  cloudRef.current = cloudCredentials;
+
   const selectAsset = useCallback((a: Asset) => {
     setAsset(a);
     preference('asset', a);
   }, []);
+
+  const importWatchPayload = useCallback((payload: unknown, fileName = 'فایل TSETMC') => {
+    const nowAt = Date.now();
+    const raw = parseTseOptionWatch(payload, nowAt, 1);
+    if (!raw.length) return { ok: false, count: 0 };
+    const board = buildBoardFromTseContracts(raw, nowAt);
+    const current: Feed = {
+      ...latest.current,
+      board,
+      rawContracts: raw,
+      state: 'offline',
+      sourceLabel: `فایل واردشده (${fileName})`,
+    };
+    latest.current = current;
+    setFeed(current);
+    setNow(nowAt);
+    return { ok: true, count: raw.length };
+  }, []);
+
   const refresh = useCallback(async (force = true) => {
     if (fetching.current) return;
     fetching.current = true;
     setRefreshing(true);
     const requestedAt = Date.now();
-    const loadHistory =
-      force ||
-      requestedAt - lastHistory.current > 50000 ||
-      Math.floor(requestedAt / 300000) !== Math.floor(lastHistory.current / 300000);
+    const cfg = loadTseConfig();
+    const loadHistory = force || requestedAt - lastHistory.current > 180000;
     const [summary, charts] = await Promise.allSettled([
-      readBoard(),
-      loadHistory ? readHistories(requestedAt) : Promise.resolve(latest.current.histories),
+      readBoard(cfg),
+      loadHistory ? readHistories(cfg) : Promise.resolve(latest.current.histories),
     ]);
-    const time = Date.now();
-    const ok = summary.status === 'fulfilled' && fresh(summary.value.at, time);
-    if (loadHistory && charts.status === 'fulfilled') lastHistory.current = requestedAt;
+    let time = Date.now();
+    let ok = summary.status === 'fulfilled' && fresh(summary.value.board.at, time);
+    let board = ok && summary.status === 'fulfilled' ? summary.value.board : latest.current.board;
+    let rawContracts = ok && summary.status === 'fulfilled' ? summary.value.raw : latest.current.rawContracts;
+    let sourceLabel =
+      ok && summary.status === 'fulfilled' ? summary.value.source : latest.current.sourceLabel;
+    let histories =
+      charts.status === 'fulfilled' && Object.keys(charts.value).length > 0
+        ? charts.value
+        : latest.current.histories;
+    if (loadHistory && charts.status === 'fulfilled' && Object.keys(charts.value).length > 0) {
+      lastHistory.current = requestedAt;
+    }
+
+    // Fallback to live Supabase Cloud Market Sync when local Iran relay is unavailable (e.g. mobile phone)
+    if (!ok && cloudRef.current) {
+      try {
+        const cloud = await readCloudMarket(cloudRef.current);
+        time = Date.now();
+        if (cloud) {
+          board = cloud.board;
+          rawContracts = cloud.raw;
+          sourceLabel = cloud.source;
+          if (Object.keys(cloud.histories).length > 0) {
+            histories = cloud.histories;
+            lastHistory.current = cloud.at;
+          }
+          ok = fresh(cloud.board.at, time);
+        }
+      } catch {
+        // remain fail-closed offline
+      }
+    }
+
     const current: Feed = {
-      board: ok ? summary.value : latest.current.board,
-      histories: charts.status === 'fulfilled' ? charts.value : latest.current.histories,
+      board,
+      rawContracts,
+      sourceLabel,
+      histories,
       historyAsOf: lastHistory.current,
-      historyLive: charts.status === 'fulfilled' && time - lastHistory.current < 90_000,
+      historyLive: Object.keys(histories).length > 0 && time - lastHistory.current < 300_000,
       state: ok ? 'live' : 'offline',
     };
     latest.current = current;
@@ -61,6 +129,11 @@ export function useMarket() {
     fetching.current = false;
     setRefreshing(false);
   }, []);
+
+  useEffect(() => {
+    if (cloudCredentials) void refresh(true);
+  }, [cloudCredentials, refresh]);
+
   useEffect(() => {
     const preferred = preference('asset') as Asset;
     if (assets.includes(preferred)) setAsset(preferred);
@@ -88,6 +161,17 @@ export function useMarket() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refresh]);
+
   const live = feed.state === 'live' && fresh(feed.board.at, now);
-  return { ...feed, now, asset, selectAsset, refresh, refreshing, latest, live };
+  return {
+    ...feed,
+    now,
+    asset,
+    selectAsset,
+    refresh,
+    importWatchPayload,
+    refreshing,
+    latest,
+    live,
+  };
 }
