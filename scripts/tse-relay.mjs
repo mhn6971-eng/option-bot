@@ -165,6 +165,7 @@ function corsHeaders(req) {
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Accept',
     'Access-Control-Allow-Private-Network': 'true',
+    'Cache-Control': 'no-store',
     Vary: 'Origin',
   };
 }

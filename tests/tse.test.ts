@@ -18,7 +18,13 @@ import {
   tseSessionStatus,
   underlyingTradeFee,
 } from '../src/shared/domain/tse';
-import { buildBoardFromTseContracts, readBook, validateRelayUrl } from '../src/shared/utils/tsetmc';
+import {
+  buildBoardFromTseContracts,
+  fetchTseOptionWatch,
+  readBoard,
+  readBook,
+  validateRelayUrl,
+} from '../src/shared/utils/tsetmc';
 
 test('Black-Scholes with Iran 32% risk-free rate satisfies Put-Call Parity and IV round-trip', () => {
   const S = 24500;
@@ -223,6 +229,51 @@ test('TSETMC parser, Option Chain pairing, PCR, Max Pain & option analytics work
   assert.ok(callAnalytics.deltaEquivalentOi > 400 && callAnalytics.deltaEquivalentOi <= 800);
   assert.ok(callAnalytics.effectiveLeverage !== null && callAnalytics.effectiveLeverage > 2);
   assert.ok(probabilityOfProfit('call', 25000, 27650, 45 / 365, 0.55, 0.32)! > 20);
+});
+
+test('TSETMC feed probe validates real contract rows, reports partial endpoint failures and stamps receipt time', async () => {
+  const originalFetch = globalThis.fetch;
+  const payload = {
+    instrumentOptMarketWatch: [
+      {
+        insCode_C: 'contract-1',
+        lVal18AFC_C: 'ضهرم1001',
+        uaInsCode: '17914401175772326',
+        lVal18AFC_UA: 'اهرم',
+        pDrCotVal_UA: 21000,
+        pClosing_UA: 20800,
+        strikePrice: 20000,
+        contractSize: 1000,
+        remainedDay: 20,
+        endDate: '20270101',
+        pMeDem_C: 350,
+        pMeOf_C: 370,
+      },
+    ],
+  };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.endsWith('/1')) return new Response(JSON.stringify(payload), { status: 200 });
+    return new Response('upstream unavailable', { status: 503 });
+  };
+  try {
+    const before = Date.now();
+    const snapshot = await fetchTseOptionWatch(
+      { mode: 'relay', relayUrl: 'http://localhost:8787' },
+      [1, 2],
+    );
+    assert.equal(snapshot.contracts.length, 1);
+    assert.equal(snapshot.flows[0]?.count, 1);
+    assert.ok(snapshot.flows[1]?.error);
+    assert.ok(snapshot.at >= before);
+    assert.equal(snapshot.contracts[0]?.at, snapshot.at);
+    await assert.rejects(
+      readBoard({ mode: 'relay', relayUrl: 'http://localhost:8787' }),
+      /تابلوی کامل بورس ناموفق بود/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('Tehran trading hours and relay URL validator enforce exact rules', () => {

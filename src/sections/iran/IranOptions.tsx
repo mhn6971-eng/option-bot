@@ -31,7 +31,6 @@ import {
 import type { TseAssetType, TseOptionContract, TsePriceBasis } from '../../shared/domain/tse';
 import type { OptionKind } from '../../shared/domain/types';
 import {
-  checkTseRelayHealth,
   DEFAULT_TSE_RELAY,
   fetchTseOptionWatch,
   loadTseConfig,
@@ -57,7 +56,8 @@ export function IranOptions() {
   const [tab, setTab] = useState<Tab>('chain');
   const [mode, setMode] = useState<TseConnectionMode>('relay');
   const [relayUrl, setRelayUrl] = useState(DEFAULT_TSE_RELAY);
-  const [relayOnline, setRelayOnline] = useState<boolean | null>(null);
+  const [relayStatus, setRelayStatus] = useState<'ok' | 'partial' | 'down' | null>(null);
+  const [connectionReport, setConnectionReport] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [contracts, setContracts] = useState<TseOptionContract[]>(() => market.rawContracts);
@@ -180,6 +180,7 @@ export function IranOptions() {
 
   async function refreshLive() {
     setError(null);
+    setConnectionReport(null);
     const cfg = { mode, relayUrl: relayUrl.trim() || DEFAULT_TSE_RELAY };
     saveTseConfig(cfg);
     if (cfg.mode === 'relay') {
@@ -195,11 +196,18 @@ export function IranOptions() {
       setContracts(snap.contracts);
       setUpdatedAt(snap.at);
       setSourceLabel(snap.source);
-      setRelayOnline(true);
+      const failedFlows = snap.flows.filter(flow => flow.error);
+      setRelayStatus(failedFlows.length ? 'partial' : 'ok');
+      setConnectionReport(
+        `${fa(snap.contracts.length)} قرارداد دریافت و اعتبارسنجی شد؛ ${stamp(snap.at)} • مسیرهای پاسخ‌گو: ${fa(snap.flows.length - failedFlows.length)}/${fa(snap.flows.length)}`,
+      );
+      if (failedFlows.length) {
+        setError(`برخی مسیرهای بورس پاسخ ندادند: ${failedFlows.map(f => `جریان ${f.flow}`).join('، ')}.`);
+      }
       void market.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'دریافت دادهٔ بورس ناموفق بود.');
-      if (cfg.mode === 'relay') setRelayOnline(false);
+      if (cfg.mode === 'relay') setRelayStatus('down');
     } finally {
       setLoading(false);
     }
@@ -207,19 +215,33 @@ export function IranOptions() {
 
   async function testRelay() {
     setError(null);
+    setConnectionReport(null);
     const invalid = validateRelayUrl(relayUrl);
     if (invalid) {
       setError(invalid);
-      setRelayOnline(false);
+      setRelayStatus('down');
       return;
     }
-    saveTseConfig({ mode, relayUrl });
-    const ok = await checkTseRelayHealth(relayUrl);
-    setRelayOnline(ok);
-    if (!ok) {
-      setError(
-        'رلهٔ محلی پاسخ نداد. مطمئن شوید دستور node scripts/tse-relay.mjs روی سیستم شما اجرا شده است.',
+    const cfg = { mode: 'relay' as const, relayUrl: relayUrl.trim() || DEFAULT_TSE_RELAY };
+    saveTseConfig(cfg);
+    setLoading(true);
+    try {
+      const snapshot = await fetchTseOptionWatch(cfg);
+      const failedFlows = snapshot.flows.filter(flow => flow.error);
+      setRelayStatus(failedFlows.length ? 'partial' : 'ok');
+      setConnectionReport(
+        `${fa(snapshot.contracts.length)} قرارداد واقعی دریافت شد • زمان دریافت: ${stamp(snapshot.at)} • مسیرهای پاسخ‌گو: ${fa(snapshot.flows.length - failedFlows.length)}/${fa(snapshot.flows.length)}`,
       );
+      if (failedFlows.length) {
+        setError(
+          `داده دریافت شد، اما برخی مسیرهای بورس پاسخ قابل‌استفاده ندادند: ${failedFlows.map(f => `جریان ${f.flow}`).join('، ')}.`,
+        );
+      }
+    } catch (err) {
+      setRelayStatus('down');
+      setError(err instanceof Error ? err.message : 'دریافت دادهٔ واقعی از TSETMC ناموفق بود.');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -1065,8 +1087,13 @@ export function IranOptions() {
             )}
             <div className="actions">
               {mode === 'relay' && (
-                <button type="button" className="button outline" onClick={() => void testRelay()}>
-                  تست سلامت رله
+                <button
+                  type="button"
+                  className="button outline"
+                  disabled={loading}
+                  onClick={() => void testRelay()}
+                >
+                  {loading ? 'در حال دریافت و بررسی…' : 'تست اتصال واقعی TSETMC'}
                 </button>
               )}
               <button
@@ -1078,16 +1105,21 @@ export function IranOptions() {
                 ذخیره و دریافت دادهٔ زنده
               </button>
             </div>
-            {relayOnline === true && (
-              <div className="row positive small">
-                <CircleCheck size={16} />
-                رلهٔ بورس ایران متصل و آماده است.
+            {(relayStatus === 'ok' || relayStatus === 'partial') && connectionReport && (
+              <div className={`row ${relayStatus === 'ok' ? 'positive' : 'negative'} small`} role="status">
+                {relayStatus === 'ok' ? <CircleCheck size={16} /> : <TriangleAlert size={16} />}
+                {connectionReport}
               </div>
             )}
-            {relayOnline === false && (
-              <div className="row negative small">
+            {(relayStatus === 'ok' || relayStatus === 'partial') && (
+              <Hint warning={relayStatus === 'partial'}>
+                زمان بالا زمان دریافت پاسخ و اعتبارسنجی در این دستگاه است؛ TSETMC برای این پاسخ زمان مستقلِ به‌روزرسانی هر مظنه را ارائه نمی‌کند. سفارش آزمایشی فقط وقتی فعال می‌شود که هر دو جریان داده کامل و تازه باشند.
+              </Hint>
+            )}
+            {relayStatus === 'down' && (
+              <div className="row negative small" role="alert">
                 <TriangleAlert size={16} />
-                رله روی این نشانی پاسخ نداد.
+                اتصال واقعی یا دریافت قرارداد معتبر از TSETMC ناموفق بود؛ جزئیات را بالا بررسی کنید.
               </div>
             )}
           </div>
@@ -1113,10 +1145,9 @@ export function IranOptions() {
               </li>
             </ol>
             <Hint>
-              اگر این برنامه را روی گوشی باز کرده‌اید، `localhost` به خود گوشی اشاره می‌کند، نه رایانهٔ رله. برای
-              دریافت بازار روی گوشی، فضای ابری Supabase و توکن مدیر را طبق راهنمای اتصال پیکربندی کنید و رله را
-              با دستور <code dir="ltr">node scripts/tse-relay.mjs --push-cloud</code> روی رایانهٔ داخل ایران روشن
-              نگه دارید.
+              اگر برنامه را روی گوشی باز کرده‌اید، `localhost` به خود گوشی اشاره می‌کند، نه رایانهٔ رله؛ پس این
+              نشانی فقط برای همان رایانه است. دسترسی گوشی به رله به یک نشانی میزبانی‌شده و قابل‌دسترسی نیاز دارد.
+              در این مرحله هیچ پروژهٔ Supabase یا سرویس ابری‌ای را پیکربندی یا تغییر نمی‌دهیم.
             </Hint>
           </div>
         </div>
