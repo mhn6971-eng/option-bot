@@ -1,0 +1,5 @@
+project_id = "option-bot"
+
+[functions.sync]
+verify_jwt = false
+entrypoint = "./functions/sync/index.ts"
