@@ -260,7 +260,7 @@ function CloudSettings() {
   );
 }
 function AutoUpdateSettings() {
-  const { updater, running } = useApp();
+  const { updater, running, busy } = useApp();
   return (
     <section className="panel settings-card stack">
       <div className="spread">
@@ -301,7 +301,7 @@ function AutoUpdateSettings() {
           {updater.checking ? 'در حال بررسی…' : 'بررسی نسخهٔ جدید'}
         </button>
         {updater.hasUpdate && (
-          <button className="button primary" disabled={running} onClick={() => void updater.applyNow()}>
+          <button className="button primary" disabled={running || busy} onClick={() => void updater.applyNow()}>
             نصب و بازخوانی اکنون
           </button>
         )}
