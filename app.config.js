@@ -1,6 +1,6 @@
 const baseUrl = (process.env.EXPO_BASE_URL || '').replace(/\/$/, '');
 module.exports = {
-  name: 'ربات آپشن',
+  name: 'محسن‌بات',
   slug: 'option-bot',
   version: '1.0.0',
   platforms: ['web'],
