@@ -23,6 +23,7 @@ import {
   Pause,
   Play,
   Radio,
+  Radar,
   RefreshCw,
   Settings,
   ShieldCheck,
@@ -43,6 +44,7 @@ const pages: { to: Path; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'داشبورد', icon: LayoutDashboard },
   { to: '/iran', label: 'زنجیره و محاسبه‌گر', icon: ChartNoAxesCombined },
   { to: '/market', label: 'بازار اختیار', icon: ChartCandlestick },
+  { to: '/opportunities', label: 'فرصت‌های بازار', icon: Radar },
   { to: '/positions', label: 'موقعیت‌ها', icon: Layers },
   { to: '/orders', label: 'دفتر معاملات', icon: BookOpenText },
   { to: '/strategies', label: 'استراتژی‌ها', icon: Bot },
@@ -311,6 +313,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 {market.board.at > 0
                   ? `بورس ایران در دسترس نیست. آخرین دادهٔ ذخیره‌شده: ${stamp(market.board.at)} • فقط برای مشاهده`
                   : 'در انتظار اتصال به دادهٔ زندهٔ بورس ایران (TSETMC) • برای شروع، رلهٔ محلی را اجرا یا فایل JSON بورس را وارد کنید'}
+                {market.error && <small className="caption">جزئیات: {market.error}</small>}
               </span>
               <div className="row" style={{ gap: 8 }}>
                 <NavLink to="/iran" className="text-button">

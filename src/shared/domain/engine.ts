@@ -9,6 +9,28 @@ export interface Execution {
   data: AppData;
   order: Order;
 }
+function validBook(book: Book): boolean {
+  const validSide = (levels: Book['bids'], descending: boolean) =>
+    levels.every((level, i) => {
+      if (
+        !Array.isArray(level) ||
+        level.length !== 2 ||
+        !Number.isFinite(level[0]) ||
+        level[0] <= 0 ||
+        !Number.isSafeInteger(level[1]) ||
+        level[1] <= 0
+      )
+        return false;
+      return i === 0 || (descending ? levels[i - 1][0] >= level[0] : levels[i - 1][0] <= level[0]);
+    });
+  if (!Array.isArray(book.bids) || !Array.isArray(book.asks)) return false;
+  if (!Number.isFinite(book.underlying) || book.underlying <= 0) return false;
+  if (!validSide(book.bids, true) || !validSide(book.asks, false)) return false;
+  const bid = book.bids[0]?.[0];
+  const ask = book.asks[0]?.[0];
+  return !(bid !== undefined && ask !== undefined && bid > ask);
+}
+
 function close(data: AppData, pos: Position, order: Order): Execution {
   if (order.price == null) throw new Error('قیمت خروج موجود نیست.');
   const trade: Trade = {
@@ -66,8 +88,8 @@ export function execute(
   };
   if (!c || !fresh(board.at, now) || !fresh(c.at, now)) return reject('قیمت تازهٔ قرارداد در دسترس نیست.');
   if (c.expiry <= now) return reject('قرارداد منقضی شده؛ فقط تسویه با قیمت رسمی مجاز است.');
-  if (!book || book.symbol !== intent.symbol || !fresh(book.at, now, 15000))
-    return reject('عمق بازار تازه و قابل تأیید نیست.');
+  if (!book || book.symbol !== intent.symbol || !fresh(book.at, now, 15000) || !validBook(book))
+    return reject('عمق بازار تازه، مرتب و قابل تأیید نیست.');
   const level = intent.side === 'buy' ? book.asks[0] : book.bids[0];
   if (!level || !Number.isFinite(level[0]) || level[0] <= 0)
     return reject('قیمت اجرایی در دفتر سفارش‌ها وجود ندارد.');
@@ -75,6 +97,8 @@ export function execute(
   order.price = price;
   if (!quantity || !Number.isFinite(depth) || depth < quantity)
     return reject('حجم ردیف اول بازار برای کل سفارش کافی نیست.');
+  if (intent.side === 'buy' && (!book.bids[0] || book.bids[0][1] < quantity))
+    return reject('عمق خرید ردیف اول برای برآورد خروج کل حجم کافی نیست.');
   if (
     intent.limit !== undefined &&
     (!Number.isFinite(intent.limit) ||

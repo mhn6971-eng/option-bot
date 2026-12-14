@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execute } from '../src/shared/domain/engine';
-import { entryHalt, entryRisk, exitTrigger } from '../src/shared/domain/risk';
+import { entryEstimate, entryHalt, entryRisk, exitTrigger } from '../src/shared/domain/risk';
 import { portfolio } from '../src/shared/domain/calc';
 import { riskSchema } from '../src/shared/domain/types';
 import type { RiskLimits } from '../src/shared/domain/types';
@@ -18,6 +18,10 @@ test('missing data, wrong symbol, stale depth, no liquidity, invalid quantity an
     execute(initial, board, buy, { ...book, asks: [[1000, 1000]] }, now, 'o'),
     execute(initial, board, buy, { ...book, bids: [] }, now, 'o'),
     execute(initial, board, buy, { ...book, bids: [[1100, 1000]] }, now, 'o'),
+    execute(initial, board, buy, { ...book, bids: [[800, 100000]], asks: [[700, 100000]] }, now, 'o'),
+    execute(initial, board, buy, { ...book, bids: [[900, 100000.5]] }, now, 'o'),
+    execute(initial, board, buy, { ...book, bids: [] }, now, 'o'),
+    execute(initial, board, buy, { ...book, bids: [[900, 1000]] }, now, 'o'),
     execute(initial, board, { ...buy, limit: 999 }, book, now, 'o'),
     execute(initial, board, { ...buy, lots: 1.5 }, book, now, 'o'),
     execute(initial, { ...board, at: now - 76000 }, buy, book, now, 'o'),
@@ -38,6 +42,22 @@ test('trade cap includes fee, open count, duplicate exposure and reserved daily 
   assert.ok(entryHalt({ ...opened, risk: risk({ maxOpen: 1 }).risk }, board, now));
   assert.equal(entryRisk(initial, board, contract, 2, 1000, 900, now), null);
   assert.ok(entryRisk(initial, board, contract, 2, 1000, 700, now));
+});
+test('entry requires verified contract size, fresh underlying, valid quote data and shows bounded loss estimates', () => {
+  assert.match(entryRisk(initial, board, { ...contract, lotVerified: false }, 1, 1000, 900, now)!, /اندازهٔ قرارداد/);
+  assert.match(
+    entryRisk(initial, { ...board, tickers: { ...board.tickers, AHROM: { ...board.tickers.AHROM, at: now - 76000 } } }, contract, 1, 1000, 900, now)!,
+    /دارایی پایه/,
+  );
+  assert.ok(entryRisk(initial, board, { ...contract, lot: 1000.5 }, 1, 1000, 900, now));
+  assert.ok(entryRisk(initial, board, contract, 1, 1000, 1100, now));
+  const estimate = entryEstimate(initial, contract, 2, 1000)!;
+  assert.equal(estimate.quantity, 2000);
+  assert.ok(estimate.debit > estimate.premium);
+  assert.equal(estimate.maxLoss, estimate.debit);
+  assert.ok(estimate.plannedLoss <= estimate.maxLoss);
+  assert.ok(estimate.breakEven !== null && estimate.breakEven > contract.strike);
+  assert.equal(entryEstimate(initial, { ...contract, lotVerified: false }, 2, 1000), null);
 });
 test('gross losses and streak use today in Tehran, not all-time or offsetting profit', () => {
   const yesterday = { ...trade, closedAt: now - 86400000 };

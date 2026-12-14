@@ -18,7 +18,7 @@ import {
   tseSessionStatus,
   underlyingTradeFee,
 } from '../src/shared/domain/tse';
-import { validateRelayUrl } from '../src/shared/utils/tsetmc';
+import { buildBoardFromTseContracts, readBook, validateRelayUrl } from '../src/shared/utils/tsetmc';
 
 test('Black-Scholes with Iran 32% risk-free rate satisfies Put-Call Parity and IV round-trip', () => {
   const S = 24500;
@@ -114,7 +114,7 @@ test('Iran TSE option fees, exercise fees and Covered Call net return after all 
   assert.ok(cc.vsRiskFreeSpreadPct > 60);
 });
 
-test('TSETMC parser, Option Chain pairing, PCR, Max Pain & option analytics work on authentic TSETMC shape', () => {
+test('TSETMC parser, Option Chain pairing, PCR, Max Pain & option analytics work on authentic TSETMC shape', async () => {
   const payload = {
     instrumentOptMarketWatch: [
       {
@@ -186,6 +186,23 @@ test('TSETMC parser, Option Chain pairing, PCR, Max Pain & option analytics work
 
   const contracts = parseTseOptionWatch(payload, 1797070000000, 1);
   assert.equal(contracts.length, 4);
+  assert.equal(contracts[0].contractSizeVerified, true);
+  assert.equal(contracts[0].bidQty, 50);
+  assert.equal(contracts[0].askQty, 40);
+  const board = buildBoardFromTseContracts(contracts, 1797070000000);
+  const liveContract = board.contracts.find(c => c.symbol === 'ضهرم1218')!;
+  assert.equal(liveContract.lotVerified, true);
+  assert.equal(liveContract.bidQty, 50);
+  assert.equal(liveContract.askQty, 40);
+  const book = await readBook(liveContract.symbol, board);
+  assert.equal(book.bids[0][1], 50_000);
+  assert.equal(book.asks[0][1], 40_000);
+  const fallbackOnly = parseTseOptionWatch(
+    { data: [{ ...payload.instrumentOptMarketWatch[0], contractSize: 0 }] },
+    1797070000000,
+  );
+  assert.equal(fallbackOnly[0].contractSize, 1000);
+  assert.equal(fallbackOnly[0].contractSizeVerified, false);
 
   const chain = buildOptionChain(contracts, 'اهرم', '2027-03-17');
   assert.equal(chain.length, 2);

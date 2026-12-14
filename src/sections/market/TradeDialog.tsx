@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Calculator, Minus, Plus, RefreshCw, ShieldCheck } from '@/shared/components/icons';
 import { Hint, IconButton, Kind, Loading, Modal, Money, Pairs } from '@/shared/components/ui';
 import type { Book, Contract, Signal } from '@/shared/domain/types';
@@ -6,8 +6,8 @@ import { useApp } from '@/shared/domain/store';
 import { assetSymbols } from '@/shared/domain/types';
 import { readBook } from '@/shared/utils/tsetmc';
 import { fa, jDate, num, parseNumber, price, shortSymbol, time } from '@/shared/utils/format';
-import { blackScholes, fee, fresh, round } from '@/shared/domain/calc';
-import { entryRisk } from '@/shared/domain/risk';
+import { blackScholes, fee, fresh, portfolio, round } from '@/shared/domain/calc';
+import { entryEstimate, entryRisk } from '@/shared/domain/risk';
 
 function Depth({ book, c }: { book: Book; c: Contract }) {
   const [mode, select] = useState<'book' | 'greeks'>('book');
@@ -131,6 +131,22 @@ export function TradeDialog({
   const commission = sum === null ? null : fee(sum, data.feePct);
   const debit = sum === null || commission === null ? null : round(sum + (pos ? -commission : commission));
   const now = Date.now();
+  const estimate = !pos && level ? entryEstimate(data, c, lots, level[0]) : null;
+  const dailyRisk = portfolio(data, market.board, now);
+  const riskItems: [ReactNode, ReactNode][] = pos
+    ? []
+    : [
+        ['زیان برآوردی در حد ضرر', <Money value={estimate?.plannedLoss ?? null} suffix />],
+        ['حداکثر زیان (کل پرداختی)', <Money value={estimate?.maxLoss ?? null} suffix />],
+        ['سر‌به‌سر تقریبی در سررسید', <Money value={estimate?.breakEven ?? null} suffix />],
+        [
+          'ماندهٔ سقف زیان روزانه',
+          <Money
+            value={dailyRisk.known ? Math.max(0, data.risk.maxDailyLoss - dailyRisk.losses) : null}
+            suffix
+          />,
+        ],
+      ];
   const reason = !canEdit
     ? 'این حساب فقط امکان مشاهده دارد.'
     : !market.live
@@ -139,9 +155,13 @@ export function TradeDialog({
         ? null
         : !fresh(book.at, now, 60000)
           ? 'عمق بازار را دوباره دریافت کنید.'
-          : !level
-            ? 'قیمت اجرایی در دسترس نیست.'
-            : signal?.action === 'exit' && !pos
+            : !level
+              ? 'قیمت اجرایی در دسترس نیست.'
+              : !Number.isFinite(level[0]) || level[0] <= 0 || !Number.isSafeInteger(level[1]) || level[1] <= 0
+                ? 'قیمت یا حجم ردیف اول دفتر سفارش معتبر نیست.'
+                : !pos && (book.bids[0]?.[1] ?? 0) < quantity
+                  ? 'عمق خرید ردیف اول برای برآورد خروج کل حجم کافی نیست.'
+                  : signal?.action === 'exit' && !pos
               ? 'این موقعیت دیگر باز نیست.'
               : signal && signal.action !== 'exit' && pos
                 ? 'این قرارداد موقعیت باز دارد.'
@@ -258,6 +278,7 @@ export function TradeDialog({
                     'حد ضرر / سود',
                     `${fa(pos?.stop ?? data.risk.stop)}٪ / ${fa(pos?.take ?? data.risk.take)}٪`,
                   ],
+                  ...riskItems,
                 ]}
               />
             </div>
@@ -268,9 +289,17 @@ export function TradeDialog({
         ) : (
           book && (
             <Hint>
-              {confirm
-                ? 'با تأیید شما، عمق بازار و ریسک دوباره بررسی و فقط سفارش آزمایشی ثبت می‌شود.'
-                : 'اجرا فقط در ردیف اول بازار و با کنترل ریسک انجام می‌شود. پایش حدها به باز بودن صفحه و اتصال نیاز دارد.'}
+              <div>
+                {confirm
+                  ? 'با تأیید شما، عمق بازار و ریسک دوباره بررسی و فقط سفارش آزمایشی ثبت می‌شود.'
+                  : 'اجرا فقط در ردیف اول بازار و با کنترل ریسک انجام می‌شود. پایش حدها به باز بودن صفحه و اتصال نیاز دارد.'}
+                {!pos && (
+                  <p className="caption">
+                    زیانِ حد ضرر برآوردی است و تضمین اجرا نیست؛ گپ قیمت یا کمبود نقدشوندگی می‌تواند زیان را تا
+                    کل وجه پرداختی افزایش دهد.
+                  </p>
+                )}
+              </div>
             </Hint>
           )
         )}

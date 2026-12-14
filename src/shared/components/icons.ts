@@ -23,6 +23,7 @@ export { default as CircleAlert } from 'lucide-react/dist/esm/icons/circle-alert
 export { default as CircleCheck } from 'lucide-react/dist/esm/icons/circle-check.js';
 export { default as Cloud } from 'lucide-react/dist/esm/icons/cloud.js';
 export { default as Coins } from 'lucide-react/dist/esm/icons/coins.js';
+export { default as Compass } from 'lucide-react/dist/esm/icons/compass.js';
 export { default as Database } from 'lucide-react/dist/esm/icons/database.js';
 export { default as Eye } from 'lucide-react/dist/esm/icons/eye.js';
 export { default as EyeOff } from 'lucide-react/dist/esm/icons/eye-off.js';

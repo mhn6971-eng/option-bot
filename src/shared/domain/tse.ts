@@ -16,6 +16,7 @@ export interface TseOptionContract {
   underlyingClose: number;
   strike: number;
   contractSize: number;
+  contractSizeVerified: boolean;
   expiryDate: string; // YYYY-MM-DD or Jalali string from source
   daysToExpiry: number;
   bid: number;
@@ -681,7 +682,10 @@ export function parseTseOptionWatch(
     const r = item as Record<string, unknown>;
 
     const strike = numField(r, 'strikePrice', 'StrikePrice', 'strike');
-    const contractSize = numField(r, 'contractSize', 'ContractSize', 'cSize') || 1000;
+    const reportedContractSize = numField(r, 'contractSize', 'ContractSize', 'cSize');
+    const contractSizeVerified = Number.isSafeInteger(reportedContractSize) && reportedContractSize > 0;
+    // Keep a documented legacy fallback for analytics only; trading rejects unverified sizes.
+    const contractSize = contractSizeVerified ? reportedContractSize : 1000;
     const daysToExpiry = Math.max(0, Math.round(numField(r, 'remainedDay', 'RemainedDay', 'daysToExpiry')));
     const expiryDate = formatTseDate(strField(r, 'endDate', 'EndDate', 'expiryDate', 'beginDate'));
     const underlyingInsCode = strField(r, 'uaInsCode', 'UAInsCode', 'insCode_UA', 'underlyingInsCode');
@@ -752,6 +756,7 @@ export function parseTseOptionWatch(
         underlyingClose,
         strike,
         contractSize,
+        contractSizeVerified,
         expiryDate,
         daysToExpiry,
         bid,

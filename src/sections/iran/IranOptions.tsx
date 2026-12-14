@@ -300,6 +300,7 @@ export function IranOptions() {
       underlyingClose: spot,
       strike,
       contractSize: size,
+      contractSizeVerified: true,
       expiryDate: '',
       daysToExpiry: days,
       bid: premium,
@@ -1112,8 +1113,10 @@ export function IranOptions() {
               </li>
             </ol>
             <Hint>
-              در فاز بعدی (اتصال Supabase)، همین رله می‌تواند اسنپ‌شات زنده را به دیتابیس ابری شما بفرستد تا
-              روی گوشی هم بدون نیاز به باز بودن کامپیوتر، زنجیره و هشدارها را ببینید.
+              اگر این برنامه را روی گوشی باز کرده‌اید، `localhost` به خود گوشی اشاره می‌کند، نه رایانهٔ رله. برای
+              دریافت بازار روی گوشی، فضای ابری Supabase و توکن مدیر را طبق راهنمای اتصال پیکربندی کنید و رله را
+              با دستور <code dir="ltr">node scripts/tse-relay.mjs --push-cloud</code> روی رایانهٔ داخل ایران روشن
+              نگه دارید.
             </Hint>
           </div>
         </div>
