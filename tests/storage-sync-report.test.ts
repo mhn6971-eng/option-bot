@@ -7,7 +7,7 @@ import { addEvent, report } from '../src/shared/domain/ledger';
 import { planSync, serverSchema } from '../src/shared/utils/cloud';
 import { dayKey, displayNumber, parseNumber } from '../src/shared/utils/format';
 import { buildExcel } from '../src/shared/utils/excel';
-import { isNewerBuild } from '../src/shared/utils/updater';
+import { AUTO_UPDATE_ENABLED, isNewerBuild } from '../src/shared/utils/updater';
 import { now, opened, trade } from './fixtures';
 
 test('all sync plans: clean match, local delta, remote delta, backup/rebase, older server', () => {
@@ -60,7 +60,8 @@ test('report includes correct period, fee totals and safe string-only Excel text
   assert.ok(!sheet.includes('<f>'));
   assert.ok(sheet.includes('rightToLeft="1"'));
 });
-test('app auto-updater detects newer build hashes and versions accurately', () => {
+test('app auto-updater is always enabled and detects newer build hashes and versions accurately', () => {
+  assert.equal(AUTO_UPDATE_ENABLED, true);
   assert.equal(
     isNewerBuild({ version: '1.3.0', buildId: 'abc123' }, { version: '1.3.0', buildId: 'abc123' }),
     false,

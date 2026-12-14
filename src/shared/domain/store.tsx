@@ -16,13 +16,7 @@ import { addEvent, describe, ledger, report } from './ledger';
 import { dayKey, timeZone } from '../utils/format';
 import { dailyMessage, sendToBale } from '../utils/bale';
 import { loadSavedCloud } from '../utils/cloud';
-import {
-  APP_VERSION,
-  applyAppUpdate,
-  checkAppUpdate,
-  loadAutoUpdate,
-  saveAutoUpdate,
-} from '../utils/updater';
+import { APP_VERSION, AUTO_UPDATE_ENABLED, applyAppUpdate, checkAppUpdate } from '../utils/updater';
 
 const uid = () =>
   typeof crypto.randomUUID === 'function'
@@ -49,8 +43,8 @@ function useService() {
   const [hidden, setHidden] = useState(false);
   const autoConnected = useRef(false);
 
-  // Automatic PWA / version.json self-updater state
-  const [autoUpdate, setAutoUpdateState] = useState(true);
+  // Mandatory PWA self-updates are enabled by default and cannot be accidentally disabled.
+  const autoUpdate = AUTO_UPDATE_ENABLED;
   const [hasUpdate, setHasUpdate] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -59,11 +53,6 @@ function useService() {
   const notice = useCallback((r: ActionResult) => {
     setToast(r);
     return r;
-  }, []);
-
-  const setAutoUpdate = useCallback((enabled: boolean) => {
-    setAutoUpdateState(enabled);
-    saveAutoUpdate(enabled);
   }, []);
 
   const applyNow = useCallback(async () => {
@@ -80,7 +69,7 @@ function useService() {
       if (res.remote?.version) setRemoteVersion(res.remote.version);
       if (res.hasUpdate) {
         setHasUpdate(true);
-        if (loadAutoUpdate() && !active.current) {
+        if (AUTO_UPDATE_ENABLED && !active.current) {
           await applyAppUpdate();
           return res;
         }
@@ -94,10 +83,9 @@ function useService() {
   );
 
   useEffect(() => {
-    setAutoUpdateState(loadAutoUpdate());
     const onSwReady = () => {
       setHasUpdate(true);
-      if (loadAutoUpdate() && !active.current) void applyAppUpdate();
+      if (AUTO_UPDATE_ENABLED && !active.current) void applyAppUpdate();
     };
     window.addEventListener('option-bot:update-ready', onSwReady);
     const initialTimer = window.setTimeout(() => void checkNow(true), 4000);
@@ -108,13 +96,24 @@ function useService() {
       if (!document.hidden) void checkNow(true);
     };
     document.addEventListener('visibilitychange', onFocus);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onFocus);
+    window.addEventListener('online', onFocus);
     return () => {
       window.removeEventListener('option-bot:update-ready', onSwReady);
       clearTimeout(initialTimer);
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onFocus);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onFocus);
+      window.removeEventListener('online', onFocus);
     };
   }, [checkNow]);
+
+  // Defer a ready update while the paper bot runs, then install it as soon as the user stops.
+  useEffect(() => {
+    if (AUTO_UPDATE_ENABLED && hasUpdate && !running && !active.current) void applyNow();
+  }, [hasUpdate, running, applyNow]);
 
   useEffect(() => {
     if (!hydrated || autoConnected.current || book.session) return;
@@ -403,7 +402,6 @@ function useService() {
       checking: checkingUpdate,
       lastCheckedAt,
       autoUpdate,
-      setAutoUpdate,
       checkNow,
       applyNow,
     },
