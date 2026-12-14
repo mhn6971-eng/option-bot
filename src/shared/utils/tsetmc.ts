@@ -93,6 +93,9 @@ async function fetchJson(url: string): Promise<unknown> {
   try {
     const res = await fetch(url, {
       method: 'GET',
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
@@ -116,21 +119,11 @@ async function fetchJson(url: string): Promise<unknown> {
   }
 }
 
-export async function checkTseRelayHealth(relayUrl: string): Promise<boolean> {
-  const err = validateRelayUrl(relayUrl);
-  if (err) return false;
-  try {
-    const data = await fetchJson(`${relayUrl.trim().replace(/\/+$/, '')}/health`);
-    return Boolean(data && typeof data === 'object' && (data as { ok?: boolean }).ok);
-  } catch {
-    return false;
-  }
-}
-
 export interface TseWatchSnapshot {
   contracts: TseOptionContract[];
   at: number;
   source: string;
+  flows: Array<{ flow: 1 | 2; count: number; error?: string }>;
 }
 
 /**
@@ -142,24 +135,29 @@ export async function fetchTseOptionWatch(
   flows: (1 | 2)[] = [1, 2],
 ): Promise<TseWatchSnapshot> {
   const base = resolveBase(config);
-  const now = Date.now();
   const settled = await Promise.allSettled(
     flows.map(async flow => {
       const url = `${base}/api/Instrument/GetInstrumentOptionMarketWatch/${flow}`;
       const json = await fetchJson(url);
-      return parseTseOptionWatch(json, now, flow);
+      return parseTseOptionWatch(json, Date.now(), flow);
     }),
   );
 
   const contracts: TseOptionContract[] = [];
-  const errors: string[] = [];
-  for (const item of settled) {
-    if (item.status === 'fulfilled') contracts.push(...item.value);
-    else errors.push(item.reason instanceof Error ? item.reason.message : 'خطای ارتباط');
-  }
+  const flowResults = settled.map((item, index) => {
+    const flow = flows[index];
+    if (item.status === 'rejected') {
+      const error = item.reason instanceof Error ? item.reason.message : 'خطای ارتباط';
+      return { flow, count: 0, error };
+    }
+    contracts.push(...item.value);
+    return item.value.length > 0
+      ? { flow, count: item.value.length }
+      : { flow, count: 0, error: 'پاسخ رسید، اما قرارداد قابل‌خواندن نداشت.' };
+  });
 
   if (contracts.length === 0) {
-    const detail = errors[0] ?? 'هیچ قراردادی دریافت نشد.';
+    const detail = flowResults.find(result => result.error)?.error ?? 'هیچ قراردادی دریافت نشد.';
     if (config.mode === 'relay') {
       throw new Error(
         `اتصال به رلهٔ بورس ایران (${base}) برقرار نشد. دستور node scripts/tse-relay.mjs را روی سیستم خودتان در ایران اجرا کنید. (${detail})`,
@@ -170,10 +168,15 @@ export async function fetchTseOptionWatch(
     );
   }
 
+  // Stamp receipt time only after every request has settled; TSETMC payloads do not expose a
+  // trustworthy per-quote timestamp, so this is transport freshness, not exchange-event time.
+  const receivedAt = Date.now();
+  for (const contract of contracts) contract.at = receivedAt;
   return {
     contracts,
-    at: now,
+    at: receivedAt,
     source: config.mode === 'relay' ? `رلهٔ بورس (${base})` : 'TSETMC مستقیم',
+    flows: flowResults,
   };
 }
 
@@ -281,6 +284,12 @@ export async function readBoard(config: TseFeedConfig = loadTseConfig()): Promis
   source: string;
 }> {
   const snap = await fetchTseOptionWatch(config);
+  const failedFlows = snap.flows.filter(flow => flow.error);
+  if (failedFlows.length > 0) {
+    throw new Error(
+      `دریافت تابلوی کامل بورس ناموفق بود؛ جریان‌های ${failedFlows.map(f => f.flow).join('، ')} ناقص‌اند. سفارش آزمایشی تا دریافت کامل داده متوقف است.`,
+    );
+  }
   return {
     board: buildBoardFromTseContracts(snap.contracts, snap.at),
     raw: snap.contracts,
