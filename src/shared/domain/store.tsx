@@ -56,7 +56,7 @@ function useService() {
   }, []);
 
   const applyNow = useCallback(async () => {
-    if (active.current) return;
+    if (active.current || trading.current) return;
     await applyAppUpdate();
   }, []);
 
@@ -69,7 +69,7 @@ function useService() {
       if (res.remote?.version) setRemoteVersion(res.remote.version);
       if (res.hasUpdate) {
         setHasUpdate(true);
-        if (AUTO_UPDATE_ENABLED && !active.current) {
+        if (AUTO_UPDATE_ENABLED && !active.current && !trading.current) {
           await applyAppUpdate();
           return res;
         }
@@ -85,7 +85,7 @@ function useService() {
   useEffect(() => {
     const onSwReady = () => {
       setHasUpdate(true);
-      if (AUTO_UPDATE_ENABLED && !active.current) void applyAppUpdate();
+      if (AUTO_UPDATE_ENABLED && !active.current && !trading.current) void applyAppUpdate();
     };
     window.addEventListener('option-bot:update-ready', onSwReady);
     const initialTimer = window.setTimeout(() => void checkNow(true), 4000);
@@ -112,8 +112,9 @@ function useService() {
 
   // Defer a ready update while the paper bot runs, then install it as soon as the user stops.
   useEffect(() => {
-    if (AUTO_UPDATE_ENABLED && hasUpdate && !running && !active.current) void applyNow();
-  }, [hasUpdate, running, applyNow]);
+    if (AUTO_UPDATE_ENABLED && hasUpdate && !running && !busy && !active.current && !trading.current)
+      void applyNow();
+  }, [hasUpdate, running, busy, applyNow]);
 
   useEffect(() => {
     if (!hydrated || autoConnected.current || book.session) return;
