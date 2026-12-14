@@ -61,7 +61,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       const poll = () => {
         if (!document.hidden) void reg.update().catch(() => {});
       };
-      window.setInterval(poll, 300000);
+      window.setInterval(poll, 60000);
       window.addEventListener('online', poll);
       document.addEventListener('visibilitychange', poll);
     })
