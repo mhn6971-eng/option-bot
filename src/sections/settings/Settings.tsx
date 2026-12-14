@@ -16,7 +16,7 @@ import { useApp } from '@/shared/domain/store';
 import { roles } from '@/shared/domain/auth';
 import type { Display } from '@/shared/domain/types';
 import { fa, parseNumber, stamp, unitNames } from '@/shared/utils/format';
-import { connectSchema } from '@/shared/utils/cloud';
+import { clearSavedCloudToken, connectSchema, loadSavedCloud, saveCloudPref } from '@/shared/utils/cloud';
 import { sendToBale } from '@/shared/utils/bale';
 
 function PaperSettings() {
@@ -39,14 +39,14 @@ function PaperSettings() {
             <FlaskConical size={17} />
             معاملهٔ آزمایشی
           </strong>
-          <p>بدون اتصال به کیف پول و ثبت سفارش واقعی</p>
+          <p>بدون اتصال به کارگزاری و ثبت سفارش واقعی</p>
         </div>
         <span className="tag ok">فعال</span>
       </div>
       <div className="form-grid">
         <NumberField
           label="سرمایهٔ اولیه"
-          unit="USDC"
+          unit="ریال"
           value={capital}
           onChange={setCapital}
           disabled={disabled}
@@ -85,7 +85,6 @@ function PaperSettings() {
 function DisplaySettings() {
   const { display, setUnit } = useApp();
   const [unit, choose] = useState<Display['unit']>(display.unit);
-  const [rate, setRate] = useState(display.rials ? String(display.rials) : '');
   return (
     <section className="panel settings-card stack">
       <div className="row">
@@ -104,18 +103,12 @@ function DisplaySettings() {
             ))}
           </select>
         </Field>
-        {unit !== 'USDC' && (
-          <NumberField label="نرخ مرجع هر USDC" unit="ریال" value={rate} onChange={setRate} />
-        )}
       </div>
       <p className="caption">
-        تبدیل به ریال یا تومان فقط برای نمایش، با نرخ مرجع خودتان است. اجرای آزمایشی، سقف‌ها و دفتر معاملات
-        همیشه به USDC محاسبه می‌شوند.
+        تمامی قیمت‌های بورس ایران و دفتر معاملات به ریال ثبت می‌شوند و در کارت‌های خلاصه می‌توانید نمایش به
+        تومان یا ریال را انتخاب کنید.
       </p>
-      <button
-        className="button outline fit"
-        onClick={() => setUnit({ unit, rials: unit === 'USDC' ? 0 : parseNumber(rate) })}
-      >
+      <button className="button outline fit" onClick={() => setUnit({ unit })}>
         <Save size={16} />
         ذخیرهٔ واحد
       </button>
@@ -126,10 +119,12 @@ function CloudSettings() {
   const { notebook, running, busy, notice } = useApp();
   const { book, state, connect, disconnect, sync } = notebook;
   const { session, record } = book;
-  const [url, setUrl] = useState(''),
-    [key, setKey] = useState(''),
-    [token, setToken] = useState('');
+  const initialPref = loadSavedCloud();
+  const [url, setUrl] = useState(initialPref.url),
+    [key, setKey] = useState(initialPref.key),
+    [token, setToken] = useState(initialPref.token ?? '');
   const [copy, check] = useState(false);
+  const [remember, setRemember] = useState(initialPref.rememberToken);
   const disabled = busy || running || state === 'syncing';
   async function signIn() {
     const c = connectSchema.safeParse({ url, key, token });
@@ -139,11 +134,22 @@ function CloudSettings() {
     }
     const result = await connect(c.data, undefined, copy);
     if (result.ok) {
-      setToken('');
-      setKey('');
+      saveCloudPref({
+        url: c.data.url,
+        key: c.data.key,
+        token: remember ? c.data.token : undefined,
+        rememberToken: remember,
+      });
+      if (!remember) setToken('');
       check(false);
     }
     notice(result);
+  }
+  function handleDisconnect() {
+    clearSavedCloudToken();
+    setRemember(false);
+    setToken('');
+    notice(disconnect());
   }
   return (
     <section className="panel settings-card stack">
@@ -188,16 +194,13 @@ function CloudSettings() {
               </select>
             </Field>
           )}
-          <Hint>
-            همگام‌سازی خودکار فعال است. با بستن صفحه، اطلاعات ورود از حافظه حذف و دفتر محلی جداگانه نمایش داده
-            می‌شود.
-          </Hint>
+          <Hint>همگام‌سازی خودکار دفتر معاملات و تابلوی ابری بورس ایران فعال است.</Hint>
           <div className="actions">
             <button className="button primary" disabled={disabled} onClick={() => void sync().then(notice)}>
               <RefreshCw size={16} />
-              همگام‌سازی
+              همگام‌سازی اکنون
             </button>
-            <button className="button outline" disabled={disabled} onClick={() => notice(disconnect())}>
+            <button className="button outline" disabled={disabled} onClick={handleDisconnect}>
               <LogOut size={16} />
               خروج از حساب
             </button>
@@ -240,6 +243,10 @@ function CloudSettings() {
             />
           </Field>
           <label className="row small">
+            <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
+            ذخیره روی این دستگاه برای اتصال و همگام‌سازی خودکار هنگام باز شدن برنامه
+          </label>
+          <label className="row small">
             <input type="checkbox" checked={copy} onChange={e => check(e.target.checked)} />
             فقط اگر سرور خالی است، نسخهٔ محلی را ارسال کن.
           </label>
@@ -249,6 +256,60 @@ function CloudSettings() {
           </button>
         </>
       )}
+    </section>
+  );
+}
+function AutoUpdateSettings() {
+  const { updater, running } = useApp();
+  return (
+    <section className="panel settings-card stack">
+      <div className="spread">
+        <div className="row">
+          <span className="stat-icon mint">
+            <RefreshCw size={20} />
+          </span>
+          <h2>به‌روزرسانی خودکار برنامه</h2>
+        </div>
+        <bdi className={`tag ${updater.hasUpdate ? 'ok' : ''}`}>v{updater.version}</bdi>
+      </div>
+      <div className="setting-line">
+        <div>
+          <strong>نصب خودکار نسخه‌های جدید</strong>
+          <p>هنگام انتشار نسخهٔ تازه، کش قدیمی پاک شده و برنامه خودکار به‌روز می‌شود (در حالت توقف ربات).</p>
+        </div>
+        <Toggle
+          label="به‌روزرسانی خودکار برنامه"
+          checked={updater.autoUpdate}
+          onChange={updater.setAutoUpdate}
+        />
+      </div>
+      <Pairs
+        items={[
+          ['نسخهٔ فعلی', <bdi>v{updater.version}</bdi>],
+          [
+            'وضعیت نسخه',
+            updater.hasUpdate
+              ? `نسخهٔ جدید (${updater.remoteVersion ?? 'تازه'}) آمادهٔ نصب است`
+              : 'به‌روز است',
+          ],
+          ['آخرین بررسی', updater.lastCheckedAt ? stamp(updater.lastCheckedAt) : '—'],
+        ]}
+      />
+      <div className="actions">
+        <button
+          className="button outline"
+          disabled={updater.checking}
+          onClick={() => void updater.checkNow(false)}
+        >
+          <RefreshCw size={16} />
+          {updater.checking ? 'در حال بررسی…' : 'بررسی نسخهٔ جدید'}
+        </button>
+        {updater.hasUpdate && (
+          <button className="button primary" disabled={running} onClick={() => void updater.applyNow()}>
+            نصب و بازخوانی اکنون
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -302,7 +363,7 @@ export function Settings() {
               <span className={`pulse-dot ${market.live ? 'online' : ''}`} />
               <h2>منبع دادهٔ بازار</h2>
             </div>
-            <bdi className="tag">Deribit</bdi>
+            <bdi className="tag">TSETMC</bdi>
           </div>
           <Pairs
             items={[
@@ -312,12 +373,12 @@ export function Settings() {
                   ? 'متصل • فقط خواندنی'
                   : market.state === 'loading'
                     ? 'در حال اتصال'
-                    : 'دادهٔ ذخیره‌شده',
+                    : 'در انتظار اتصال رلهٔ ایران',
               ],
-              ['زمان آخرین قیمت', stamp(market.board.at)],
+              ['زمان آخرین قیمت', market.board.at ? stamp(market.board.at) : '—'],
               ['به‌روزرسانی بازار', 'هر ۳۰ ثانیه در صفحهٔ فعال'],
-              ['نمودار پایه', 'قرارداد دائمی USDC'],
-              ['بازار اختیار', 'اختیار خطی USDC'],
+              ['دارایی‌های پایه', 'اهرم، فولاد، فملی، خودرو، شستا، عیار'],
+              ['بازار اختیار', 'بورس تهران و فرابورس ایران (ریال)'],
             ]}
           />
           <button className="text-button" disabled={market.refreshing} onClick={() => void market.refresh()}>
@@ -338,6 +399,7 @@ export function Settings() {
         <DisplaySettings />
       </div>
       <div className="stack">
+        <AutoUpdateSettings />
         <CloudSettings />
         <NotificationsSettings />
       </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Activity, ArrowLeft, ChartLine, Radar, Save, SlidersHorizontal } from '@/shared/components/icons';
 import { Field, Hint, Modal, NavLink, NumberField, Pairs, Toggle } from '@/shared/components/ui';
-import { assetNames, assets, strategyNames, strategySchema } from '@/shared/domain/types';
+import { assetNames, assets, assetSymbols, strategyNames, strategySchema } from '@/shared/domain/types';
 import type { StrategyId, StrategyParams } from '@/shared/domain/types';
 import { useApp } from '@/shared/domain/store';
 import { fa, parseNumber } from '@/shared/utils/format';
@@ -160,7 +160,7 @@ export function Strategies() {
               </div>
               <Pairs
                 items={[
-                  ['دارایی پایه', <bdi>{s.asset} / USDC</bdi>],
+                  ['دارایی پایه', <bdi>{assetSymbols[s.asset]} / ریال</bdi>],
                   [
                     s.id === 'iv' ? 'ورود و خروج' : s.id === 'ma' ? 'دوره‌ها' : 'دورهٔ بررسی',
                     s.id === 'iv'

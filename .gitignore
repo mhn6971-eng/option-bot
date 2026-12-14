@@ -6,6 +6,8 @@ coverage/
 .env.*
 !.env.example
 *.local
+.github-token.local
+.tse-cloud.local.json
 *.log
 *.tsbuildinfo
 *.pem

@@ -6,12 +6,13 @@ import { Link } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, Check, Info, TriangleAlert, X } from './icons';
 import type { LucideIcon } from './icons';
 import { Coin } from './Coin';
-import { assets, assetNames } from '../domain/types';
+import { assets, assetNames, assetSymbols } from '../domain/types';
 import type { Asset, OptionKind } from '../domain/types';
 import { num, price, tone } from '../utils/format';
 
 export type Path =
   | '/'
+  | '/iran'
   | '/market'
   | '/strategies'
   | '/signals'
@@ -140,7 +141,7 @@ export function Money({
     <bdi dir="ltr" className={`tabular ${signed ? tone(value) : ''}`}>
       {signed && value !== null && value > 0 ? '+' : ''}
       {price(value)}
-      {suffix && value !== null && <span className="unit"> USDC</span>}
+      {suffix && value !== null && <span className="unit"> ریال</span>}
     </bdi>
   );
 }
@@ -197,7 +198,7 @@ export function AssetPicker({ value, onSelect }: { value: Asset; onSelect: (a: A
       >
         <Coin asset={value} size={32} />
         <strong>{assetNames[value]}</strong>
-        <bdi dir="ltr">{value} / USDC</bdi>
+        <bdi>{assetSymbols[value]} / ریال</bdi>
         <ChevronDown size={16} />
       </button>
       {open && (
@@ -213,7 +214,7 @@ export function AssetPicker({ value, onSelect }: { value: Asset; onSelect: (a: A
             >
               <Coin asset={a} size={25} />
               {assetNames[a]}
-              <bdi>{a}</bdi>
+              <bdi>{assetSymbols[a]}</bdi>
               {a === value && <Check size={16} />}
             </button>
           ))}

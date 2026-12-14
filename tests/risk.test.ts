@@ -6,6 +6,7 @@ import { portfolio } from '../src/shared/domain/calc';
 import { riskSchema } from '../src/shared/domain/types';
 import type { RiskLimits } from '../src/shared/domain/types';
 import { board, book, buy, contract, initial, now, opened, position, sell, trade } from './fixtures';
+
 const risk = (p: Partial<RiskLimits>) => ({ ...initial, risk: { ...initial.risk, ...p } });
 
 test('missing data, wrong symbol, stale depth, no liquidity, invalid quantity and price changes fail closed', () => {
@@ -14,10 +15,10 @@ test('missing data, wrong symbol, stale depth, no liquidity, invalid quantity an
     execute(initial, board, buy, { ...book, at: now - 15001 }, now, 'o'),
     execute(initial, board, buy, { ...book, symbol: 'other' }, now, 'o'),
     execute(initial, board, buy, { ...book, asks: [] }, now, 'o'),
-    execute(initial, board, buy, { ...book, asks: [[10, 1]] }, now, 'o'),
+    execute(initial, board, buy, { ...book, asks: [[1000, 1000]] }, now, 'o'),
     execute(initial, board, buy, { ...book, bids: [] }, now, 'o'),
-    execute(initial, board, buy, { ...book, bids: [[11, 1]] }, now, 'o'),
-    execute(initial, board, { ...buy, limit: 9.99 }, book, now, 'o'),
+    execute(initial, board, buy, { ...book, bids: [[1100, 1000]] }, now, 'o'),
+    execute(initial, board, { ...buy, limit: 999 }, book, now, 'o'),
     execute(initial, board, { ...buy, lots: 1.5 }, book, now, 'o'),
     execute(initial, { ...board, at: now - 76000 }, buy, book, now, 'o'),
     execute(initial, { ...board, contracts: [{ ...contract, expiry: now }] }, buy, book, now, 'o'),
@@ -31,18 +32,21 @@ test('missing data, wrong symbol, stale depth, no liquidity, invalid quantity an
   }
 });
 test('trade cap includes fee, open count, duplicate exposure and reserved daily risk', () => {
-  assert.ok(entryRisk(risk({ maxTrade: 20 }), board, contract, 2, 10, 9, now));
-  assert.ok(entryRisk(risk({ maxDailyLoss: 5 }), board, contract, 2, 10, 9, now));
-  assert.ok(entryRisk(opened, board, contract, 2, 10, 9, now));
+  assert.ok(entryRisk(risk({ maxTrade: 2_000_000 }), board, contract, 2, 1000, 900, now));
+  assert.ok(entryRisk(risk({ maxDailyLoss: 500_000 }), board, contract, 2, 1000, 900, now));
+  assert.ok(entryRisk(opened, board, contract, 2, 1000, 900, now));
   assert.ok(entryHalt({ ...opened, risk: risk({ maxOpen: 1 }).risk }, board, now));
-  assert.equal(entryRisk(initial, board, contract, 2, 10, 9, now), null);
-  assert.ok(entryRisk(initial, board, contract, 2, 10, 7, now));
+  assert.equal(entryRisk(initial, board, contract, 2, 1000, 900, now), null);
+  assert.ok(entryRisk(initial, board, contract, 2, 1000, 700, now));
 });
 test('gross losses and streak use today in Tehran, not all-time or offsetting profit', () => {
   const yesterday = { ...trade, closedAt: now - 86400000 };
-  const d = { ...risk({ maxDailyLoss: 8 }), trades: [trade, { ...trade, exit: 50 }, trade, yesterday] };
+  const d = {
+    ...risk({ maxDailyLoss: 800_000 }),
+    trades: [trade, { ...trade, exit: 5000 }, trade, yesterday],
+  };
   const p = portfolio(d, board, now);
-  assert.equal(p.losses, 8.072);
+  assert.equal(p.losses, 807_416);
   assert.equal(p.streak, 1);
   assert.ok(entryHalt(d, board, now));
   assert.ok(entryHalt({ ...initial, trades: [trade, trade, trade] }, board, now));
@@ -50,26 +54,26 @@ test('gross losses and streak use today in Tehran, not all-time or offsetting pr
 });
 test('protective exits remain possible while new risk is blocked, naked selling impossible', () => {
   assert.equal(execute(initial, board, sell, book, now, 'z').order.status, 'rejected');
-  const blocked = { ...opened, risk: risk({ maxDailyLoss: 1 }).risk };
+  const blocked = { ...opened, risk: risk({ maxDailyLoss: 100_000 }).risk };
   assert.ok(entryHalt(blocked, board, now));
   assert.equal(execute(blocked, board, sell, book, now, 'z').order.status, 'filled');
-  assert.equal(execute(opened, board, { ...sell, limit: 10 }, book, now, 'z').order.status, 'rejected');
+  assert.equal(execute(opened, board, { ...sell, limit: 1000 }, book, now, 'z').order.status, 'rejected');
 });
 test('stop, take and missing prices; no duplicate signal execution', () => {
   const mark = (bid: number | null) =>
     exitTrigger(position, opened, { ...board, contracts: [{ ...contract, bid }] }, now);
-  assert.match(mark(7)!, /ضرر/);
-  assert.match(mark(16)!, /سود/);
+  assert.match(mark(700)!, /ضرر/);
+  assert.match(mark(1600)!, /سود/);
   assert.equal(mark(null), null);
-  assert.equal(mark(9), null);
+  assert.equal(mark(900), null);
   const signal = {
     id: 'one',
     at: now,
-    price: 10,
+    price: 1000,
     action: 'call',
     strategy: 'ma',
     symbol: buy.symbol,
-    asset: 'BTC',
+    asset: 'AHROM',
     reason: 'تست',
     lots: 2,
     candleAt: now - 300000,

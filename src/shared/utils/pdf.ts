@@ -97,7 +97,7 @@ export async function buildPDF(r: Report) {
       });
     }
     block(65, 1962, 1358, 2, '#dbe8e7');
-    label('واحد مبالغ: USDC    •    سود و زیان مربوط به موقعیت‌های بسته‌شده است.', 974, 2016, 890, muted, 22);
+    label('واحد مبالغ: ریال    •    سود و زیان مربوط به موقعیت‌های بسته‌شده است.', 974, 2016, 890, muted, 22);
     label(`صفحهٔ ${fa(p + 1)} از ${fa(pages)}`, 198, 2016, 265, muted, 22);
     const image = await pdf.embedJpg(canvas.toDataURL('image/jpeg', 0.94));
     const page = pdf.addPage([width, height]);

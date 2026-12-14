@@ -8,13 +8,21 @@ import { defaultDisplay } from './seed';
 import { loadDisplay, preference } from './storage';
 import { execute, settle } from './engine';
 import type { Intent } from './engine';
-import { delivery, readBook } from '../utils/deribit';
+import { delivery, readBook } from '../utils/tsetmc';
 import { fresh, portfolio } from './calc';
 import { entryHalt, exitTrigger } from './risk';
 import { scan } from './strategies';
 import { addEvent, describe, ledger, report } from './ledger';
 import { dayKey, timeZone } from '../utils/format';
 import { dailyMessage, sendToBale } from '../utils/bale';
+import { loadSavedCloud } from '../utils/cloud';
+import {
+  APP_VERSION,
+  applyAppUpdate,
+  checkAppUpdate,
+  loadAutoUpdate,
+  saveAutoUpdate,
+} from '../utils/updater';
 
 const uid = () =>
   typeof crypto.randomUUID === 'function'
@@ -26,9 +34,9 @@ const sourceError = 'قیمت زنده در دسترس نیست؛ سفارش ا�
 const saveError = 'دفتر فقط خواندنی است یا ذخیره انجام نشد.';
 function useService() {
   const notebook = useNotebook();
-  const { book, change, ref, canEdit } = notebook;
+  const { book, change, ref, canEdit, connect, hydrated } = notebook;
   const data = book.record.data;
-  const market = useMarket();
+  const market = useMarket(book.session?.credentials);
   const { board, now, latest, live, state } = market;
   const [display, setDisplay] = useState<Display>(defaultDisplay);
   const [running, setRunning] = useState(false);
@@ -39,16 +47,89 @@ function useService() {
   const [bale, setBale] = useState(false);
   const [lastRead, setLastRead] = useState(0);
   const [hidden, setHidden] = useState(false);
+  const autoConnected = useRef(false);
+
+  // Automatic PWA / version.json self-updater state
+  const [autoUpdate, setAutoUpdateState] = useState(true);
+  const [hasUpdate, setHasUpdate] = useState(false);
+  const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [lastCheckedAt, setLastCheckedAt] = useState(0);
+
+  const notice = useCallback((r: ActionResult) => {
+    setToast(r);
+    return r;
+  }, []);
+
+  const setAutoUpdate = useCallback((enabled: boolean) => {
+    setAutoUpdateState(enabled);
+    saveAutoUpdate(enabled);
+  }, []);
+
+  const applyNow = useCallback(async () => {
+    if (active.current) return;
+    await applyAppUpdate();
+  }, []);
+
+  const checkNow = useCallback(
+    async (silent = false) => {
+      setCheckingUpdate(true);
+      const res = await checkAppUpdate();
+      setCheckingUpdate(false);
+      setLastCheckedAt(res.checkedAt);
+      if (res.remote?.version) setRemoteVersion(res.remote.version);
+      if (res.hasUpdate) {
+        setHasUpdate(true);
+        if (loadAutoUpdate() && !active.current) {
+          await applyAppUpdate();
+          return res;
+        }
+        if (!silent) notice(success('نسخهٔ جدید ربات آپشن آمادهٔ نصب است.'));
+      } else if (!silent) {
+        notice(res.error ? refuse(res.error) : success('برنامه روی آخرین نسخه است.'));
+      }
+      return res;
+    },
+    [notice],
+  );
+
+  useEffect(() => {
+    setAutoUpdateState(loadAutoUpdate());
+    const onSwReady = () => {
+      setHasUpdate(true);
+      if (loadAutoUpdate() && !active.current) void applyAppUpdate();
+    };
+    window.addEventListener('option-bot:update-ready', onSwReady);
+    const initialTimer = window.setTimeout(() => void checkNow(true), 4000);
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void checkNow(true);
+    }, 300000);
+    const onFocus = () => {
+      if (!document.hidden) void checkNow(true);
+    };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('option-bot:update-ready', onSwReady);
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [checkNow]);
+
+  useEffect(() => {
+    if (!hydrated || autoConnected.current || book.session) return;
+    autoConnected.current = true;
+    const saved = loadSavedCloud();
+    if (saved.rememberToken && saved.token && saved.url && saved.key) {
+      void connect({ url: saved.url, key: saved.key, token: saved.token });
+    }
+  }, [hydrated, book.session, connect]);
   const lines = useMemo(() => ledger(data), [data]);
   const account = useMemo(
     () => portfolio(data, live ? board : { ...board, contracts: [] }, now),
     [data, board, live, now],
   );
   const halt = live ? entryHalt(data, board, now) : sourceError;
-  const notice = useCallback((r: ActionResult) => {
-    setToast(r);
-    return r;
-  }, []);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(null), 4800);
@@ -109,7 +190,7 @@ function useService() {
   );
   const setUnit = (unit: Display) => {
     const safe = displaySchema.safeParse(unit);
-    if (!safe.success) return notice(refuse('برای تبدیل، نرخ مرجع معتبر به ریال وارد کنید.'));
+    if (!safe.success) return notice(refuse('واحد نمایش انتخاب‌شده معتبر نیست.'));
     setDisplay(safe.data);
     preference('unit', JSON.stringify(safe.data));
     return notice(success('واحد نمایش حساب ذخیره شد.'));
@@ -141,7 +222,10 @@ function useService() {
       setBusy(true);
       trading.current = true;
       try {
-        const book = latest.current.state === 'live' ? await readBook(intent.symbol).catch(() => null) : null;
+        const book =
+          latest.current.state === 'live'
+            ? await readBook(intent.symbol, latest.current.board).catch(() => null)
+            : null;
         if (ref.current.scope !== scope || (mode === 'strategy' && (!active.current || document.hidden)))
           return refuse('درخواست لغو شد.');
         const feed = latest.current;
@@ -202,7 +286,7 @@ function useService() {
       const { signals, missing } = scan(current, feed.board, feed.histories, Date.now(), feed.historyAsOf);
       if (signals.length) {
         if (!change(d => ({ ...d, signals: [...signals, ...d.signals] }))) return notice(refuse(saveError));
-        for (const s of signals) send(`سیگنال آزمایشی ${s.symbol}، ${s.reason} • ${s.price} USDC`);
+        for (const s of signals) send(`سیگنال آزمایشی ${s.symbol}، ${s.reason} • ${s.price} ریال`);
       }
       if (missing.length) {
         const message = `دادهٔ کافی برای ${missing.join('، ')} موجود نیست.`;
@@ -312,6 +396,17 @@ function useService() {
     submit,
     evaluate,
     busy,
+    updater: {
+      version: APP_VERSION,
+      hasUpdate,
+      remoteVersion,
+      checking: checkingUpdate,
+      lastCheckedAt,
+      autoUpdate,
+      setAutoUpdate,
+      checkNow,
+      applyNow,
+    },
   };
 }
 const AppContext = createContext<ReturnType<typeof useService> | null>(null);

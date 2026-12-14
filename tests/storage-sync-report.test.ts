@@ -7,6 +7,7 @@ import { addEvent, report } from '../src/shared/domain/ledger';
 import { planSync, serverSchema } from '../src/shared/utils/cloud';
 import { dayKey, displayNumber, parseNumber } from '../src/shared/utils/format';
 import { buildExcel } from '../src/shared/utils/excel';
+import { isNewerBuild } from '../src/shared/utils/updater';
 import { now, opened, trade } from './fixtures';
 
 test('all sync plans: clean match, local delta, remote delta, backup/rebase, older server', () => {
@@ -37,8 +38,9 @@ test('unknown modes and secrets cannot enter the local ledger; broken data fails
       .success,
   );
 });
-test('unit display is isolated; Persian digits and Tehran day boundary', () => {
-  assert.equal(displayNumber(2, { unit: 'IRT', rials: 1000 }), '۲۰۰');
+test('unit display converts IRR to Toman; Persian digits and Tehran day boundary', () => {
+  assert.equal(displayNumber(25000, { unit: 'IRT' }), '۲,۵۰۰');
+  assert.equal(displayNumber(25000, { unit: 'IRR' }), '۲۵,۰۰۰');
   assert.equal(parseNumber('۱۲٬۳۴۵٫۶'), 12345.6);
   assert.equal(parseNumber('۲e۳'), Number.NaN);
   assert.equal(dayKey(Date.UTC(2026, 11, 12, 20, 29)), '2026-12-12');
@@ -50,11 +52,33 @@ test('report includes correct period, fee totals and safe string-only Excel text
     week = report(d, now, 7);
   assert.equal(day.lines.length, 1);
   assert.equal(week.lines.length, 2);
-  assert.equal(day.fees, 0.02);
-  assert.equal(day.pnl, -4.036);
+  assert.equal(day.fees, 2060);
+  assert.equal(day.pnl, -403708);
   const files = unzipSync(buildExcel(week));
   const sheet = strFromU8(files['xl/worksheets/sheet2.xml']);
   assert.ok(sheet.includes('=SUM(1,2)&lt;&amp;'));
   assert.ok(!sheet.includes('<f>'));
   assert.ok(sheet.includes('rightToLeft="1"'));
+});
+test('app auto-updater detects newer build hashes and versions accurately', () => {
+  assert.equal(
+    isNewerBuild({ version: '1.3.0', buildId: 'abc123' }, { version: '1.3.0', buildId: 'abc123' }),
+    false,
+  );
+  assert.equal(
+    isNewerBuild({ version: '1.3.0', buildId: 'abc123' }, { version: '1.3.0', buildId: 'def456' }),
+    true,
+  );
+  assert.equal(
+    isNewerBuild({ version: '1.3.0', buildId: 'abc123' }, { version: '1.4.0', buildId: 'abc123' }),
+    true,
+  );
+  assert.equal(
+    isNewerBuild({ version: '1.3.0', buildId: 'dev' }, { version: '1.3.0', buildId: 'abc123' }),
+    false,
+  );
+  assert.equal(
+    isNewerBuild({ version: '1.3.0', buildId: 'dev' }, { version: '1.3.1', buildId: 'abc123' }),
+    true,
+  );
 });

@@ -4,10 +4,10 @@ import { Coin } from '@/shared/components/Coin';
 import { ChartCandlestick, ChartLine, Maximize2, RefreshCw } from '@/shared/components/icons';
 import { AssetPicker, Change, IconButton, Loading, Modal } from '@/shared/components/ui';
 import { useApp } from '@/shared/domain/store';
-import { assets, assetNames } from '@/shared/domain/types';
+import { assets, assetNames, assetSymbols } from '@/shared/domain/types';
 import type { Bar, Range } from '@/shared/domain/types';
-import { readHistory, ranges } from '@/shared/utils/deribit';
-import { dayName, num, price, time } from '@/shared/utils/format';
+import { readHistory, ranges } from '@/shared/utils/tsetmc';
+import { dayName, fa, num, price, time } from '@/shared/utils/format';
 
 const teal = '#079c83',
   red = '#ea5968';
@@ -86,12 +86,12 @@ export function Watchlist() {
                 <Coin asset={a} size={34} />
                 <span>
                   <strong>{assetNames[a]}</strong>
-                  <bdi dir="ltr">{a}</bdi>
+                  <bdi>{assetSymbols[a]}</bdi>
                 </span>
               </span>
               <Spark data={market.histories[a] ?? []} change={q.change} />
               <span className="watch-value">
-                <bdi dir="ltr">{num(q.price, q.price >= 100 ? 2 : q.price >= 1 ? 3 : 4, 2)}</bdi>
+                <bdi dir="ltr">{q.price > 0 ? fa(num(Math.round(q.price), 0)) : '—'}</bdi>
                 <Change value={q.change} />
               </span>
             </button>
@@ -174,7 +174,7 @@ function PricePlot({ bars, range, candles }: { bars: Bar[]; range: Range; candle
         viewBox={`0 0 ${w} ${h}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`نمودار قیمت ${ranges[range].label} به USDC`}
+        aria-label={`نمودار قیمت ${ranges[range].label} به ریال`}
         onPointerMove={move}
         onPointerDown={move}
         onPointerLeave={() => hover(null)}
@@ -200,7 +200,7 @@ function PricePlot({ bars, range, candles }: { bars: Bar[]; range: Range; candle
           (idx, i) => (
             <g key={idx}>
               <text x={x(idx)} textAnchor={!i ? 'start' : i === freq - 1 ? 'end' : 'middle'} y={h - 5}>
-                {range === '1w' || range === '1m' ? dayName(data[idx].t) : time(data[idx].t)}
+                {dayName(data[idx].t)}
               </text>
             </g>
           ),
@@ -275,7 +275,7 @@ function PricePlot({ bars, range, candles }: { bars: Bar[]; range: Range; candle
           <span dir="rtl">
             {dayName(tooltip.t)} • {time(tooltip.t)}
           </span>
-          <b>{price(tooltip.c, true)} USDC</b>
+          <b>{price(tooltip.c)} ریال</b>
           {candles && (
             <span>
               H {price(tooltip.h)} · L {price(tooltip.l)}
@@ -290,13 +290,13 @@ function PricePlot({ bars, range, candles }: { bars: Bar[]; range: Range; candle
 export function MarketChart() {
   const { market } = useApp();
   const { asset, board, histories, selectAsset } = market;
-  const [range, setRange] = useState<Range>('1d');
+  const [range, setRange] = useState<Range>('1m');
   const [candles, setCandles] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [extra, setExtra] = useState<{ key: string; data: Bar[] } | null>(null);
   const key = asset + range;
   useEffect(() => {
-    if (range === '1d') return;
+    if (range === '1m') return;
     let alive = true;
     readHistory(asset, range)
       .then(data => {
@@ -309,7 +309,7 @@ export function MarketChart() {
       alive = false;
     };
   }, [range, asset, key, board.at]);
-  const bars = range === '1d' ? histories[asset] : extra?.key === key ? extra.data : null;
+  const bars = range === '1m' ? (histories[asset] ?? []) : extra?.key === key ? extra.data : null;
   const q = board.tickers[asset];
   const chart = (
     <div className="market-chart">
@@ -343,9 +343,9 @@ export function MarketChart() {
         </div>
       </div>
       <div className="spread price-tools">
-        <div className="quote row" title="قیمت قرارداد دائمی به USDC و تغییر ۲۴ ساعته">
-          <bdi dir="ltr">
-            <strong>{num(q.price, q.price >= 100 ? 2 : q.price >= 1 ? 3 : 4, 2)}</strong>
+        <div className="quote row" title="قیمت سهم/صندوق پایه در بورس ایران به ریال">
+          <bdi>
+            <strong>{q.price > 0 ? `${fa(num(Math.round(q.price), 0))} ریال` : '—'}</strong>
           </bdi>
           <Change value={q.change} chip />
         </div>
@@ -357,11 +357,11 @@ export function MarketChart() {
           ))}
         </div>
       </div>
-      {!market.historyLive && range === '1d' && (
+      {!market.historyLive && range === '1m' && (
         <small className="chart-warning">
           {market.state === 'loading'
-            ? 'در حال دریافت دادهٔ زنده • نمای آرشیوی'
-            : 'نمودار آرشیوی • به‌روزرسانی تاریخچه انجام نشد'}
+            ? 'در حال دریافت تاریخچهٔ بورس ایران…'
+            : 'برای نمایش نمودار زندهٔ بورس ایران، رلهٔ محلی را اجرا کنید.'}
         </small>
       )}
       {!bars ? (
@@ -373,8 +373,8 @@ export function MarketChart() {
       ) : (
         <div className="empty">
           تاریخچهٔ این بازه در دسترس نیست.
-          <button className="text-button" onClick={() => setRange('1d')}>
-            نمایش یک روز
+          <button className="text-button" onClick={() => setRange('1m')}>
+            نمایش یک ماه
           </button>
         </div>
       )}

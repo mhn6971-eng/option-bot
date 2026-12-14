@@ -3,7 +3,8 @@ import { Calculator, Minus, Plus, RefreshCw, ShieldCheck } from '@/shared/compon
 import { Hint, IconButton, Kind, Loading, Modal, Money, Pairs } from '@/shared/components/ui';
 import type { Book, Contract, Signal } from '@/shared/domain/types';
 import { useApp } from '@/shared/domain/store';
-import { readBook } from '@/shared/utils/deribit';
+import { assetSymbols } from '@/shared/domain/types';
+import { readBook } from '@/shared/utils/tsetmc';
 import { fa, jDate, num, parseNumber, price, shortSymbol, time } from '@/shared/utils/format';
 import { blackScholes, fee, fresh, round } from '@/shared/domain/calc';
 import { entryRisk } from '@/shared/domain/risk';
@@ -17,7 +18,7 @@ function Depth({ book, c }: { book: Book; c: Contract }) {
         c.strike,
         Math.max(0, c.expiry - book.at) / (365 * 86400000),
         book.iv / 100,
-        0,
+        0.32,
       )
     : null;
   const g = book.greeks;
@@ -54,11 +55,11 @@ function Depth({ book, c }: { book: Book; c: Contract }) {
             </tbody>
           </table>
           <p className="caption">
-            اندازهٔ هر بسته:{' '}
+            اندازهٔ هر قرارداد:{' '}
             <bdi>
-              {num(c.lot, 6)} {c.asset}
+              {fa(num(c.lot, 0))} سهم {assetSymbols[c.asset]}
             </bdi>{' '}
-            • قیمت‌ها به USDC
+            • قیمت‌ها به ریال
           </p>
         </div>
       ) : (
@@ -78,7 +79,7 @@ function Depth({ book, c }: { book: Book; c: Contract }) {
                 <Calculator size={16} />
                 ارزش نظری: <Money value={theory.price} suffix />
               </strong>
-              <p>مدل بلک–شولز با نرخ صفر و IV بازار؛ قیمت اجرایی نیست.</p>
+              <p>مدل بلک–شولز با نرخ بدون ریسک ایران و IV بازار؛ قیمت اجرایی نیست.</p>
             </div>
           )}
         </>
@@ -112,7 +113,7 @@ export function TradeDialog({
       setError('سفارش با دادهٔ آرشیوی مجاز نیست.');
       return;
     }
-    readBook(c.symbol)
+    readBook(c.symbol, market.board)
       .then(value => {
         if (alive) setBook(value);
       })
@@ -122,7 +123,7 @@ export function TradeDialog({
     return () => {
       alive = false;
     };
-  }, [c.symbol, nonce, market.live]);
+  }, [c.symbol, nonce, market.live, market.board]);
   const lots = parseNumber(count),
     quantity = pos?.quantity ?? round(lots * c.lot);
   const level = pos ? book?.bids[0] : book?.asks[0];
@@ -247,7 +248,7 @@ export function TradeDialog({
                   [
                     'حجم کل',
                     <bdi>
-                      {num(quantity, 6)} {c.asset}
+                      {fa(num(quantity, 0))} سهم {assetSymbols[c.asset]}
                     </bdi>,
                   ],
                   [pos ? 'حداقل قیمت فروش' : 'حداکثر قیمت خرید', <Money value={level?.[0] ?? null} />],
