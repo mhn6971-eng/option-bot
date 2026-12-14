@@ -63,6 +63,8 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       };
       window.setInterval(poll, 60000);
       window.addEventListener('online', poll);
+      window.addEventListener('focus', poll);
+      window.addEventListener('pageshow', poll);
       document.addEventListener('visibilitychange', poll);
     })
     .catch(() => {});
