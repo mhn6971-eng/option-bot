@@ -52,8 +52,11 @@ export interface Contract {
   expiry: number;
   at: number;
   lot: number; // contractSize (e.g. 1000 shares per Iran TSE contract)
+  lotVerified: boolean; // true only when the source explicitly provides contractSize
   bid: number | null;
+  bidQty: number; // option-contract count at the best bid from TSETMC
   ask: number | null;
+  askQty: number; // option-contract count at the best ask from TSETMC
   mark: number | null;
   iv: number | null;
   volume: number;

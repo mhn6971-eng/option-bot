@@ -23,6 +23,7 @@ interface Feed {
   sourceLabel: string;
   historyLive: boolean;
   historyAsOf: number;
+  error: string | null;
 }
 
 const initialFeed: Feed = {
@@ -33,6 +34,7 @@ const initialFeed: Feed = {
   sourceLabel: 'بورس ایران (TSETMC)',
   historyLive: false,
   historyAsOf: 0,
+  error: null,
 };
 
 export function useMarket(cloudCredentials?: Credentials) {
@@ -61,6 +63,7 @@ export function useMarket(cloudCredentials?: Credentials) {
       board,
       rawContracts: raw,
       state: 'offline',
+      error: null,
       sourceLabel: `فایل واردشده (${fileName})`,
     };
     latest.current = current;
@@ -82,6 +85,14 @@ export function useMarket(cloudCredentials?: Credentials) {
     ]);
     let time = Date.now();
     let ok = summary.status === 'fulfilled' && fresh(summary.value.board.at, time);
+    let error =
+      summary.status === 'rejected'
+        ? summary.reason instanceof Error
+          ? summary.reason.message
+          : 'دریافت دادهٔ زنده از بورس ناموفق بود.'
+        : ok
+          ? null
+          : 'پاسخ بورس تازه نیست؛ منبع داده را بررسی کنید.';
     let board = ok && summary.status === 'fulfilled' ? summary.value.board : latest.current.board;
     let rawContracts = ok && summary.status === 'fulfilled' ? summary.value.raw : latest.current.rawContracts;
     let sourceLabel =
@@ -108,9 +119,13 @@ export function useMarket(cloudCredentials?: Credentials) {
             lastHistory.current = cloud.at;
           }
           ok = fresh(cloud.board.at, time);
+          error = ok ? null : 'تابلوی همگام‌سازی ابری قدیمی است؛ رلهٔ بورس را بررسی کنید.';
+        } else {
+          error = `${error ?? 'رلهٔ محلی در دسترس نیست.'} تابلوی ابری نیز هنوز داده‌ای ندارد.`;
         }
-      } catch {
-        // remain fail-closed offline
+      } catch (err) {
+        const cloudError = err instanceof Error ? err.message : 'خطای همگام‌سازی ابری';
+        error = `${error ?? 'رلهٔ محلی در دسترس نیست.'} خطای تابلوی ابری: ${cloudError}`;
       }
     }
 
@@ -122,6 +137,7 @@ export function useMarket(cloudCredentials?: Credentials) {
       historyAsOf: lastHistory.current,
       historyLive: Object.keys(histories).length > 0 && time - lastHistory.current < 300_000,
       state: ok ? 'live' : 'offline',
+      error: ok ? null : error,
     };
     latest.current = current;
     setFeed(current);

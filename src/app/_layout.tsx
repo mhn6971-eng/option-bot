@@ -6,6 +6,7 @@ import '@/theme/base.css';
 import '@/theme/home.css';
 import '@/theme/screens.css';
 import '@/theme/option-strategies.css';
+import '@/theme/opportunities.css';
 import '@/theme/responsive.css';
 
 export default function Layout() {

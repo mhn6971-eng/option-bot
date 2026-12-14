@@ -257,8 +257,11 @@ export function buildBoardFromTseContracts(raw: TseOptionContract[], now = Date.
       expiry: parseExpiryMs(item.expiryDate, item.daysToExpiry, now),
       at: item.at || now,
       lot: item.contractSize,
+      lotVerified: item.contractSizeVerified,
       bid: item.bid > 0 ? item.bid : null,
+      bidQty: item.bidQty,
       ask: item.ask > 0 ? item.ask : null,
+      askQty: item.askQty,
       mark: item.last > 0 ? item.last : item.close > 0 ? item.close : null,
       iv: an.ivPct,
       volume: item.volume,
@@ -362,6 +365,9 @@ export async function readBook(symbol: string, board: Board): Promise<Book> {
   if (!c) throw new Error('قرارداد در تابلوی زندهٔ بورس یافت نشد.');
   const spot = board.tickers[c.asset]?.price || 0;
   if (spot <= 0) throw new Error('قیمت دارایی پایه در دسترس نیست.');
+  // TSETMC quantity is in option contracts; the paper engine stores underlying-share units.
+  const bidDepth = c.bidQty * c.lot;
+  const askDepth = c.askQty * c.lot;
   const days = Math.max(0, (c.expiry - Date.now()) / 86400000);
   const an = analyzeTseOption(
     {
@@ -375,12 +381,13 @@ export async function readBook(symbol: string, board: Board): Promise<Book> {
       underlyingClose: spot,
       strike: c.strike,
       contractSize: c.lot,
+      contractSizeVerified: c.lotVerified,
       expiryDate: '',
       daysToExpiry: days,
       bid: c.bid ?? 0,
-      bidQty: c.bid ? c.lot * 10 : 0,
+      bidQty: bidDepth,
       ask: c.ask ?? 0,
-      askQty: c.ask ? c.lot * 10 : 0,
+      askQty: askDepth,
       last: c.mark ?? 0,
       close: c.mark ?? 0,
       volume: c.volume,
@@ -395,8 +402,8 @@ export async function readBook(symbol: string, board: Board): Promise<Book> {
   return {
     at: c.at,
     symbol: c.symbol,
-    bids: c.bid ? [[c.bid, c.lot * 10]] : [],
-    asks: c.ask ? [[c.ask, c.lot * 10]] : [],
+    bids: c.bid && Number.isSafeInteger(bidDepth) && bidDepth > 0 ? [[c.bid, bidDepth]] : [],
+    asks: c.ask && Number.isSafeInteger(askDepth) && askDepth > 0 ? [[c.ask, askDepth]] : [],
     underlying: spot,
     iv: an.ivPct,
     greeks: {
