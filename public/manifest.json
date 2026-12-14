@@ -1,13 +1,17 @@
 {
   "id": "./",
-  "name": "ربات آپشن • معاملات آزمایشی",
-  "short_name": "ربات آپشن",
-  "description": "تحلیل بازار اختیار و مدیریت معاملات آزمایشی",
-  "dir": "rtl", "lang": "fa-IR",
-  "display": "standalone", "scope": "./", "start_url": "./",
-  "theme_color": "#0F766E", "background_color": "#F5F7F9",
+  "name": "محسن‌بات • دستیار بازارهای مالی",
+  "short_name": "محسن‌بات",
+  "description": "دستیار تحلیل و معاملات آزمایشی بازارهای مالی",
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "display": "standalone",
+  "scope": "./",
+  "start_url": "./",
+  "theme_color": "#0B1E3B",
+  "background_color": "#FFFFFF",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

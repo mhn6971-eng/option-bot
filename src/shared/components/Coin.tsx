@@ -32,24 +32,8 @@ export function Coin({ asset, size = 36 }: { asset: Asset; size?: number }) {
 export function Brand() {
   return (
     <div className="brand">
-      <svg width="41" height="41" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="brand-gradient" x1="0" y1="0" x2=".9" y2="1">
-            <stop stopColor="#10ad92" />
-            <stop offset="1" stopColor="#067565" />
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="18" fill="url(#brand-gradient)" />
-        <rect x="12" y="20" width="40" height="31" rx="11" stroke="white" strokeWidth="4.5" />
-        <path
-          d="M32 20v-7M24 32v6M40 32v6M7 33v6M57 33v6"
-          stroke="white"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-        />
-        <circle cx="32" cy="11" r="4" fill="white" />
-      </svg>
-      <strong>ربات آپشن</strong>
+      <img className="brand-mark" src="./icons/icon-192.png" alt="" aria-hidden="true" />
+      <strong>محسن‌بات</strong>
     </div>
   );
 }

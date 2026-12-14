@@ -42,7 +42,7 @@ export async function buildPDF(r: Report) {
   for (let p = 0; p < pages; p++) {
     block(0, 0, 1488, 2105, '#ffffff');
     block(65, 68, 1358, 8, teal);
-    label('ربات آپشن', 1280, 150, 300, teal, 47, true);
+    label('محسن‌بات', 1280, 150, 300, teal, 47, true);
     label(`گزارش ${r.days === 1 ? 'روزانه' : 'هفتگی'} • حساب آزمایشی`, 675, 142, 650, ink, 35, true);
     label(jDate(r.now), 213, 141, 260, muted, 28);
     block(65, 194, 1358, 118, '#ecf8f6');

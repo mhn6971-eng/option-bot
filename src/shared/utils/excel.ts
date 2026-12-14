@@ -77,7 +77,7 @@ export function buildExcel(r: Report) {
       l.signalId,
     ]);
   const summary: Cell[][] = [
-    ['ربات آپشن • گزارش آزمایشی', 'مقدار'],
+    ['محسن‌بات • گزارش آزمایشی', 'مقدار'],
     ['تاریخ گزارش', stamp(r.now)],
     ['بازه (روز)', r.days],
     ['واحد', 'ریال (IRR)'],

@@ -420,8 +420,14 @@ table {
   font-weight: 870;
   letter-spacing: -0.5px;
 }
-.brand svg {
-  filter: drop-shadow(0 3px 6px #0b806719);
+.brand-mark {
+  display: block;
+  width: 41px;
+  height: 41px;
+  flex: none;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #fff;
 }
 .main-nav {
   padding: 23px 15px 20px;
