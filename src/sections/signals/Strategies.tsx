@@ -5,6 +5,7 @@ import { assetNames, assets, assetSymbols, strategyNames, strategySchema } from 
 import type { StrategyId, StrategyParams } from '@/shared/domain/types';
 import { useApp } from '@/shared/domain/store';
 import { fa, parseNumber } from '@/shared/utils/format';
+import { StrategyLibrary } from './StrategyLibrary';
 
 const info = {
   ma: {
@@ -116,7 +117,7 @@ function EditStrategy({
   );
 }
 export function Strategies() {
-  const { data, configure, running, busy, canEdit } = useApp();
+  const { data, configure, running, busy, canEdit, market } = useApp();
   const [edit, setEdit] = useState<StrategyParams | null>(null);
   const save = (rule: StrategyParams) =>
     configure(
@@ -192,6 +193,7 @@ export function Strategies() {
         با غیرفعال شدن استراتژی، حد ضرر و سود موقعیت‌های قبلی همچنان در صفحهٔ فعال بررسی می‌شوند.
       </Hint>
       {edit && <EditStrategy rule={edit} save={save} close={() => setEdit(null)} />}
+      <StrategyLibrary board={market.board} asset={market.asset} live={market.live} />
     </div>
   );
 }
