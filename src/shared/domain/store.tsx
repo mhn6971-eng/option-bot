@@ -103,7 +103,7 @@ function useService() {
     const initialTimer = window.setTimeout(() => void checkNow(true), 4000);
     const interval = window.setInterval(() => {
       if (!document.hidden) void checkNow(true);
-    }, 300000);
+    }, 60000);
     const onFocus = () => {
       if (!document.hidden) void checkNow(true);
     };
