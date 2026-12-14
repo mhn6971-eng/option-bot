@@ -226,7 +226,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dir = 'rtl';
     document.documentElement.lang = 'fa';
-    document.title = page.label + ' | ربات آپشن';
+    document.title = page.label + ' | محسن‌بات';
     window.scrollTo(0, 0);
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDialog(null);
@@ -291,7 +291,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {updater.hasUpdate && (
             <div className="offline-row update-row" role="status">
               <span>
-                نسخهٔ تازهٔ ربات آپشن{updater.remoteVersion ? ` (${updater.remoteVersion})` : ''} آمادهٔ نصب
+                نسخهٔ تازهٔ محسن‌بات{updater.remoteVersion ? ` (${updater.remoteVersion})` : ''} آمادهٔ نصب
                 است.
               </span>
               <button className="button primary" disabled={running} onClick={() => void updater.applyNow()}>

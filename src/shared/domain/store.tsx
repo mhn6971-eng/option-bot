@@ -84,7 +84,7 @@ function useService() {
           await applyAppUpdate();
           return res;
         }
-        if (!silent) notice(success('نسخهٔ جدید ربات آپشن آمادهٔ نصب است.'));
+        if (!silent) notice(success('نسخهٔ جدید محسن‌بات آمادهٔ نصب است.'));
       } else if (!silent) {
         notice(res.error ? refuse(res.error) : success('برنامه روی آخرین نسخه است.'));
       }

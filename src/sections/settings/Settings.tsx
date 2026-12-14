@@ -319,7 +319,7 @@ function NotificationsSettings() {
   async function test() {
     if (!session) return;
     try {
-      await sendToBale(session, 'آزمایش اتصال ربات آپشن • حساب آزمایشی');
+      await sendToBale(session, 'آزمایش اتصال محسن‌بات • حساب آزمایشی');
       notice({ ok: true, message: 'پیام آزمایشی ارسال شد.' });
     } catch {
       notice({ ok: false, message: 'درگاه بله پاسخ نداد.' });
