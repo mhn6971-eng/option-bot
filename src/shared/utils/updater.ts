@@ -1,6 +1,6 @@
 export const APP_VERSION = '1.3.0';
 
-const AUTO_UPDATE_KEY = 'option-bot.v1.auto-update';
+export const AUTO_UPDATE_ENABLED = true;
 
 export interface BuildMeta {
   version: string;
@@ -27,25 +27,6 @@ export function currentBuild(): BuildMeta {
     };
   }
   return { version: APP_VERSION, buildId: 'dev' };
-}
-
-export function loadAutoUpdate(): boolean {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTO_UPDATE_KEY) : null;
-    if (raw === null) return true;
-    return raw === '1';
-  } catch {
-    return true;
-  }
-}
-
-export function saveAutoUpdate(enabled: boolean) {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(AUTO_UPDATE_KEY, enabled ? '1' : '0');
-  } catch {
-    // ignore storage errors
-  }
 }
 
 export function isNewerBuild(current: BuildMeta, remote: BuildMeta): boolean {

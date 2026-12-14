@@ -275,13 +275,9 @@ function AutoUpdateSettings() {
       <div className="setting-line">
         <div>
           <strong>نصب خودکار نسخه‌های جدید</strong>
-          <p>هنگام انتشار نسخهٔ تازه، کش قدیمی پاک شده و برنامه خودکار به‌روز می‌شود (در حالت توقف ربات).</p>
+          <p>به‌روزرسانی همیشه روشن است؛ هنگام اجرای ربات نصب تا توقف ایمن آن به تعویق می‌افتد.</p>
         </div>
-        <Toggle
-          label="به‌روزرسانی خودکار برنامه"
-          checked={updater.autoUpdate}
-          onChange={updater.setAutoUpdate}
-        />
+        <span className="tag ok" role="status">روشن و اجباری</span>
       </div>
       <Pairs
         items={[
