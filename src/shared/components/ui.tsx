@@ -15,6 +15,7 @@ export type Path =
   | '/iran'
   | '/market'
   | '/opportunities'
+  | '/expert'
   | '/strategies'
   | '/signals'
   | '/positions'

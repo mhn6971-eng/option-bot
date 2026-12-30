@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Settings,
   ShieldCheck,
+  Sparkles,
   UserRound,
   X,
 } from './icons';
@@ -45,6 +46,7 @@ const pages: { to: Path; label: string; icon: LucideIcon }[] = [
   { to: '/iran', label: 'زنجیره و محاسبه‌گر', icon: ChartNoAxesCombined },
   { to: '/market', label: 'بازار اختیار', icon: ChartCandlestick },
   { to: '/opportunities', label: 'فرصت‌های بازار', icon: Radar },
+  { to: '/expert', label: 'کارشناس نماد و آپشن', icon: Sparkles },
   { to: '/positions', label: 'موقعیت‌ها', icon: Layers },
   { to: '/orders', label: 'دفتر معاملات', icon: BookOpenText },
   { to: '/strategies', label: 'استراتژی‌ها', icon: Bot },

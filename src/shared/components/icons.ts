@@ -47,6 +47,7 @@ export { default as Radar } from 'lucide-react/dist/esm/icons/radar.js';
 export { default as Radio } from 'lucide-react/dist/esm/icons/radio.js';
 export { default as RefreshCw } from 'lucide-react/dist/esm/icons/refresh-cw.js';
 export { default as Save } from 'lucide-react/dist/esm/icons/save.js';
+export { default as Sparkles } from 'lucide-react/dist/esm/icons/sparkles.js';
 export { default as ScanLine } from 'lucide-react/dist/esm/icons/scan-line.js';
 export { default as Search } from 'lucide-react/dist/esm/icons/search.js';
 export { default as Send } from 'lucide-react/dist/esm/icons/send.js';
