@@ -16,6 +16,7 @@
     "tse:sync": "node scripts/tse-relay.mjs --push-cloud",
     "github:sync": "node scripts/sync-github.mjs",
     "release": "node scripts/release-zip.mjs",
+    "portable": "node scripts/make-portable.mjs",
     "prestart": "node scripts/fonts.mjs",
     "package-source": "node scripts/package-source.mjs"
   },
