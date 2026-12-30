@@ -1,6 +1,6 @@
 /* App shell only. Market, credentials, ledger, version.json and cross-origin requests are never cached. */
 const namePrefix = 'option-bot-static-' + self.registration.scope + '-';
-const version = namePrefix + 'e58ec24c0121492b';
+const version = namePrefix + 'b3ca70e53c776ec1';
 const pages = /*__PRECACHE__*/ [];
 const allowed = new Set(pages.map(file => new URL(file, self.registration.scope).href));
 const versionUrl = new URL('version.json', self.registration.scope).href;
