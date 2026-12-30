@@ -39,6 +39,15 @@ const ALLOWLIST = [
   /^\/api\/ClosingPrice\/GetClosingPriceDailyList\/\d{5,20}\/\d{1,4}$/,
   /^\/api\/ClosingPrice\/GetClosingPriceInfo\/\d{5,20}$/,
   /^\/api\/ClosingPrice\/GetMarketWatch(\?.*)?$/,
+  // Read-only endpoints used by the local expert bot (scripts/bot.ts) when BOT_TSETMC_BASE
+  // points at this relay instead of cdn.tsetmc.com directly.
+  /^\/api\/Instrument\/GetInstrumentSearch\/[^/]+$/,
+  /^\/api\/Instrument\/GetInstrumentIdentity\/\d{5,20}$/,
+  /^\/api\/ClosingPrice\/GetPriceAdjustList\/\d{5,20}$/,
+  /^\/api\/ClientType\/GetClientType\/\d{5,20}\/\d+\/\d+$/,
+  /^\/api\/ClientType\/GetClientTypeHistory\/\d{5,20}\/\d{8}$/,
+  /^\/api\/Msg\/GetMsgByInsCode\/\d{5,20}$/,
+  /^\/api\/Codal\/GetPreparedDataByInsCode\/\d+\/\d{5,20}$/,
 ];
 
 const TSE_HEADERS = {

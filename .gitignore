@@ -21,6 +21,7 @@ coverage/
 *.zip
 *.bundle
 supabase/.temp/
+data/
 
 src/theme/fonts.css
 public/licenses/

@@ -11,6 +11,7 @@
     "check": "npm test && npm run typecheck && npm run lint",
     "build": "node scripts/build-web.mjs",
     "preview": "node scripts/serve.mjs",
+    "bot": "tsx scripts/bot.ts",
     "tse:relay": "node scripts/tse-relay.mjs",
     "tse:sync": "node scripts/tse-relay.mjs --push-cloud",
     "github:sync": "node scripts/sync-github.mjs",
