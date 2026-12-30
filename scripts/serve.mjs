@@ -3,6 +3,7 @@ import { stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 const base = (process.env.EXPO_BASE_URL || '').replace(/\/$/, '');
 const port = Number(process.env.PORT || 4173),
+  host = process.env.HOST || '0.0.0.0',
   root = path.resolve('dist');
 const mime = {
   '.js': 'text/javascript',
